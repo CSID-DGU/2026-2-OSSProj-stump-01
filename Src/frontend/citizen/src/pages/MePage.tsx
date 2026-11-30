@@ -34,6 +34,10 @@ export default function MePage() {
           <span>알림</span>
           <span className="tc-row__value">{unreadCount > 0 ? `새 알림 ${unreadCount}개` : '모두 읽음'}</span>
         </Link>
+        <Link className="tc-row me-link" to="/rewards">
+          <span>배지·순위</span>
+          <span className="tc-row__value">보기</span>
+        </Link>
         <Link className="tc-row me-link" to="/me/reactions">
           <span>받은 호응</span>
           <span className="tc-row__value">보기</span>
