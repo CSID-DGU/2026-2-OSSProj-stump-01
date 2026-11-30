@@ -4,7 +4,7 @@ import MonthRing from '../components/MonthRing'
 import InstallHint from '../components/InstallHint'
 import { daysInThisMonth, todayKey } from '../lib/date'
 import { formatMinutes, reportLabel } from '../content/recordOptions'
-import { photoUrl, type ApiRecord } from '../lib/api'
+import { photoUrl, type ApiRecord, type RecordReward } from '../lib/api'
 
 type RecordSavedProps = {
   record: ApiRecord // 서버가 돌려준 기록
@@ -38,6 +38,8 @@ export default function RecordSaved({ record, treeName, agency, daysBefore, days
                 {treeName}에 오늘의 돌봄이 남았어요. {daysAfter > daysBefore ? `이번 달 ${daysAfter}일째 기록이에요.` : '오늘 기록이 하나 더 쌓였어요.'}
               </p>
             </div>
+            {/* 참여 보상 (#45, API #15): 스탬프 찍힘 연출, 새로 받은 배지 */}
+            {record.reward && <RewardStamp reward={record.reward} />}
             <div className="tc-rows">
               <div className="tc-row">
                 <span>한 일</span>
@@ -106,6 +108,28 @@ export default function RecordSaved({ record, treeName, agency, daysBefore, days
             {record.type === 'activity' ? '다른 나무도 기록하기' : '돌봄 기록하기'}
           </Link>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// 기록 한 번 = 스탬프 하나. 도장이 찍히듯 나타나고(움직임 줄이기 설정이면 바로), 새 배지가 있으면 함께 알린다
+function RewardStamp({ reward }: { reward: RecordReward }) {
+  return (
+    <div className="reward" role="status">
+      <span className="reward__stamp" aria-hidden="true">
+        <span className="reward__stamp-n">{reward.stamps}</span>
+      </span>
+      <div className="reward__text">
+        <p className="label-lg">스탬프 {reward.stamps}개째</p>
+        {reward.newBadges.length > 0 ? (
+          <p className="body reward__badge">새 배지: {reward.newBadges.map((b) => b.name).join(', ')}</p>
+        ) : (
+          <p className="caption reward__muted">기록할 때마다 하나씩 모여 배지가 돼요.</p>
+        )}
+        <Link className="tc-link caption" to="/rewards">
+          배지·순위 보기
+        </Link>
       </div>
     </div>
   )

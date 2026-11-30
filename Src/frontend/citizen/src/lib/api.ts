@@ -21,7 +21,7 @@ export class ApiError extends Error {
 
 // 로그인 토큰이 있으면 Authorization 헤더에 넣어 보낸다 (로그인이 필요 없는 API는 서버가 헤더를 무시한다)
 // body가 FormData(사진 등 파일)면 multipart로 그대로 보내고, 아니면 JSON으로 보낸다.
-async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -302,6 +302,25 @@ export type MyApplication = {
   tree: { id: number; code: string | null; name: string; species: string; district: string; dong: string | null; roadName: string | null }
 }
 
+// ---- 타입: 참여 보상 (#15) ----
+// 배지: 활동 기록 수(스탬프)로 받는다. 이름·횟수는 서버가 정한다(구청 확인 전 임시값 #59)
+export type Badge = { code: string; name: string; stamps: number }
+export type RecordReward = { thanks: string; stamps: number; newBadges: Badge[] }
+export type MyStats = { treeCount: number; activityCount: number; totalMinutes: number; stamps: number; rankingVisible: boolean }
+export type RankingMe = { visible: boolean; rank: number | null } // 순위를 껐거나 10위 밖이면 rank null
+export type ActivityRanking = {
+  type: 'activity'
+  month: string
+  top: { rank: number; nickname: string; activityCount: number; treeCount: number; isMe: boolean }[]
+  me: RankingMe & { activityCount: number; treeCount: number }
+}
+export type OfficialRanking = {
+  type: 'official'
+  top: { rank: number; nickname: string; minutes: number; isMe: boolean }[]
+  me: RankingMe & { minutes: number }
+  mvp: { month: string; winners: { nickname: string; minutes: number; isMe: boolean }[] }
+}
+
 export type NewApplication = {
   treeIds: number[]
   periodStart: string // YYYY-MM-DD, 오늘이거나 그 뒤
@@ -366,6 +385,8 @@ export type ApiRecord = {
   monthlyReportId: number | null
   report: { category: string; urgency: 'low' | 'high'; status: 'pending' | 'inspecting' | 'resolved' } | null
   tree: { id: number; code: string | null; name: string; species: string; district: string; dong: string | null; roadName: string | null }
+  // 참여 보상(#15): 활동 기록을 만든 직후에만 온다. 신고면 null
+  reward?: RecordReward | null
 }
 
 // ---- 타입: 나이테 (#44 화면이 쓰는 모양. GET /trees/{id}/rings?year= 는 #12에서 이 모양으로 만들기로 제안) ----
@@ -454,6 +475,14 @@ function recordForm(input: NewRecord): FormData {
 }
 
 export const api = {
+  // ---- 참여 보상 (#15) ----
+  myStats: () => get<MyStats>('/me/stats'),
+  myBadges: () => get<{ badges: (Badge & { earned: boolean; earnedAt: string | null })[] }>('/me/badges'),
+  // 순위에 나올지 켜기/끄기. 끄면 모든 순위·MVP 목록에서 빠진다
+  setRankingVisible: (visible: boolean) => request<{ visible: boolean }>('PUT', '/me/ranking', { visible }),
+  activityRanking: () => get<ActivityRanking>('/rankings?type=activity'),
+  officialRanking: () => get<OfficialRanking>('/rankings?type=official'),
+
   // 지도 범위 안의 나무. 로그인 없이 부른다.
   trees: (bbox: Bbox, limit: number, district?: string) =>
     get<{ trees: Tree[]; truncated: boolean }>(
