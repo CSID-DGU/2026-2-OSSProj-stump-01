@@ -10,7 +10,6 @@ import MapPage from './pages/MapPage'
 import MePage from './pages/MePage'
 import NotificationsPage from './pages/NotificationsPage'
 import ProfilePage from './pages/ProfilePage'
-import PlaceholderPage from './pages/PlaceholderPage'
 import RecordNewPage from './pages/RecordNewPage'
 import RecordsPage from './pages/RecordsPage'
 import RentalsPage from './pages/RentalsPage'
@@ -18,6 +17,8 @@ import ReportWritePage from './pages/ReportWritePage'
 import SignupPage from './pages/SignupPage'
 import StoryEntryPage from './pages/StoryEntryPage'
 import StoryWritePage from './pages/StoryWritePage'
+import OrganizationPage from './pages/OrganizationPage'
+import ReceivedReactionsPage from './pages/ReceivedReactionsPage'
 import TreeDetailPage from './pages/TreeDetailPage'
 import VolunteerHoursPage from './pages/VolunteerHoursPage'
 import { checkSavedLogin } from './store/authStore'
@@ -48,10 +49,7 @@ export default function App() {
           <Route element={<AppLayout />}>
             <Route index element={<HomePage />} />
             <Route path="records" element={<RecordsPage />} />
-            <Route
-              path="group"
-              element={<PlaceholderPage title="우리 단체" issue="#83" plan="초대 코드로 단체에 연결하고, 회원 활동을 묶어 봐요." />}
-            />
+            <Route path="group" element={<OrganizationPage />} />
             <Route path="me" element={<MePage />} />
           </Route>
           <Route path="records/new" element={<RecordNewPage />} />
@@ -59,6 +57,7 @@ export default function App() {
           <Route path="volunteer-hours" element={<VolunteerHoursPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="me/profile" element={<ProfilePage />} />
+          <Route path="me/reactions" element={<ReceivedReactionsPage />} />
           <Route path="apply" element={<ApplyPage />} />
           <Route path="applications" element={<MyApplicationsPage />} />
           <Route path="trees/:id/story/new" element={<StoryWritePage />} />

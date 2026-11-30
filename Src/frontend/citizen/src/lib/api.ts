@@ -21,7 +21,7 @@ export class ApiError extends Error {
 
 // 로그인 토큰이 있으면 Authorization 헤더에 넣어 보낸다 (로그인이 필요 없는 API는 서버가 헤더를 무시한다)
 // body가 FormData(사진 등 파일)면 multipart로 그대로 보내고, 아니면 JSON으로 보낸다.
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
@@ -47,6 +47,29 @@ async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?:
 
 const get = <T>(path: string) => request<T>('GET', path)
 const post = <T>(path: string, body: unknown) => request<T>('POST', path, body)
+
+// 파일 받기 (CSV 등). 토큰을 실어 받은 뒤 브라우저 다운로드로 저장한다 (#83 단체 리포트)
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const token = getToken()
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+  } catch {
+    throw new ApiError(0, 'NETWORK', '서버에 연결할 수 없어요. 백엔드가 켜져 있는지 확인하세요.')
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new ApiError(res.status, data?.error?.code ?? 'ERROR', data?.error?.message ?? '파일을 받지 못했어요.')
+  }
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 
 // ---- 타입 (openapi.yaml 의 Tree) ----
 export type Tree = {
@@ -107,6 +130,71 @@ export type StoryEntry = {
 
 // [서쪽 경도, 남쪽 위도, 동쪽 경도, 북쪽 위도]
 export type Bbox = [number, number, number, number]
+
+// ---- 타입 (openapi.yaml 의 호응·단체, #65 #66) ----
+export type ReactionKind = 'like' | 'reply' // 좋아요 / 한 줄 응답
+
+export type ReactionResult = {
+  id: number
+  kind: ReactionKind
+  body: string | null
+  createdAt: string
+  likeCount: number // 남긴 뒤 그 글의 좋아요 수
+  replyCount: number
+}
+
+export type ReceivedReaction = {
+  id: number
+  kind: ReactionKind
+  body: string | null // 한 줄 응답 내용 (좋아요면 null). 글쓴 돌보미만 본다
+  createdAt: string
+  entry: { id: number }
+  tree: { id: number; name: string }
+}
+
+export type MyOrganization = {
+  id: number
+  name: string
+  role: 'admin' | 'member' // 단체 관리자 / 회원
+  memberCount: number
+  inviteCode?: string // 관리자에게만 있다
+  joinedAt: string
+}
+
+export type OrganizationSummary = {
+  organization: { id: number; name: string }
+  month: string
+  memberCount: number
+  totals: { minutes: number; count: number; treeCount: number; activityDays: number }
+  sections: { district: string; place: string; minutes: number; count: number; treeCount: number; memberCount: number }[]
+  members: { nickname: string; role: 'admin' | 'member'; minutes: number; count: number; treeCount: number }[] // 별명 외 신원 정보 없음
+}
+
+export type OrganizationSection = { id: number; district: string; place: string; treeCount: number; createdAt: string }
+
+export type SectionTreeStatus = 'cared' | 'inactive' | 'no_caregiver' // 돌봄 중 / 활동 끊김 / 돌보미 없음
+
+export type SectionReport = {
+  organization: { id: number; name: string }
+  month: string
+  totals: { sectionCount: number; treeCount: number; activityCount: number; minutes: number; activityDays: number }
+  sections: {
+    id: number
+    district: string
+    place: string
+    treeCount: number
+    caredTreeCount: number
+    inactiveTreeCount: number
+    noCaregiverTreeCount: number
+    caregiverCount: number
+    activityCount: number
+    minutes: number
+    activityDays: number
+    reported: number
+    resolved: number
+    trees: { treeId: number; name: string; status: SectionTreeStatus; caregiverCount: number }[]
+  }[]
+}
 
 // ---- 타입 (openapi.yaml 의 User, AuthResponse) ----
 export type User = {
@@ -423,4 +511,34 @@ export const api = {
 
   // 내 신청서 (최신순). 반려됐으면 반려 사유가 함께 온다
   myApplications: () => get<{ applications: MyApplication[] }>('/applications/me'),
+
+  // ---- 호응 (#65) ----
+  // 공개 이야기 글에 좋아요·한 줄 응답 (로그인 없음). 같은 기기는 글 하나에 하루 한 번 (넘으면 409)
+  react: (entryId: number, input: { kind: ReactionKind; body?: string; deviceKey: string }) =>
+    post<ReactionResult>(`/story-entries/${entryId}/reactions`, input),
+
+  // 내가 쓴 이야기들이 받은 호응 (최신순). 남긴 사람은 알려 주지 않는다
+  myReactions: (limit = 50) => get<{ reactions: ReceivedReaction[] }>(`/me/reactions?limit=${limit}`),
+
+  // ---- 단체 (#66) ----
+  myOrganizations: () => get<{ organizations: MyOrganization[] }>('/organizations/me'),
+
+  // 단체 만들기: 만든 사람이 단체 관리자가 되고 초대 코드를 받는다
+  createOrganization: (name: string) => post<MyOrganization>('/organizations', { name }),
+
+  // 초대 코드로 연결. 없는 코드 404, 이미 회원 409
+  joinOrganization: (inviteCode: string) => post<MyOrganization>('/organizations/join', { inviteCode }),
+
+  // 단체 리포트 (관리자만): 그 달 회원 활동 합계·구간별·회원별
+  organizationSummary: (id: number, month: string) => get<OrganizationSummary>(`/organizations/${id}/summary?month=${month}`),
+
+  // 관심 구간 (회원 누구나 보기, 관리자만 더하기·지우기)
+  organizationSections: (id: number) => get<{ sections: OrganizationSection[] }>(`/organizations/${id}/sections`),
+  addOrganizationSection: (id: number, district: string, place: string) =>
+    post<OrganizationSection>(`/organizations/${id}/sections`, { district, place }),
+  removeOrganizationSection: (id: number, sectionId: number) => request<unknown>('DELETE', `/organizations/${id}/sections/${sectionId}`),
+
+  // 관심 구간 리포트 (회원 누구나, 익명 합계). CSV는 downloadFile로 받는다
+  sectionReport: (id: number, month: string) => get<SectionReport>(`/organizations/${id}/section-report?month=${month}`),
+  sectionReportCsvPath: (id: number, month: string) => `/organizations/${id}/section-report?month=${month}&format=csv`,
 }

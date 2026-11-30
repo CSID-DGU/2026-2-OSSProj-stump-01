@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import FindMyTree from '../components/FindMyTree'
 import TopBar from '../components/TopBar'
+import StoryReactions from '../components/StoryReactions'
 import TreeRingsPanel from '../components/TreeRingsPanel'
 import { api, ApiError, type SpeciesCard, type StoryEntry, type TreeDetail } from '../lib/api'
 import { isActiveCaregiver, isMyTree } from '../lib/caregiver'
@@ -198,11 +199,8 @@ function StoryList({ entries }: { entries: StoryEntry[] }) {
             {formatShortDate(toDateKey(new Date(e.createdAt)))}, {e.author.displayName}
           </span>
           <p className="tree-story__body">{e.body}</p>
-          {(e.likeCount > 0 || e.replyCount > 0) && (
-            <span className="caption tree-muted">
-              좋아요 {e.likeCount} · 한 줄 응답 {e.replyCount}
-            </span>
-          )}
+          {/* 지나가는 시민의 호응: 좋아요·한 줄 응답 (#83, 로그인 없음) */}
+          <StoryReactions entryId={e.id} likeCount={e.likeCount} replyCount={e.replyCount} />
         </li>
       ))}
     </ol>

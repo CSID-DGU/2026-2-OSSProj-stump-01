@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import TopBar from '../components/TopBar'
+import StoryReactions from '../components/StoryReactions'
 import { api, ApiError, type StoryEntryDetail } from '../lib/api'
 import { formatLongDate, toDateKey } from '../lib/date'
 import './TreeDetailPage.css'
@@ -47,11 +48,8 @@ export default function StoryEntryPage() {
             </h1>
           </div>
           <p className="tree-story__body">{entry.body}</p>
-          {(entry.likeCount > 0 || entry.replyCount > 0) && (
-            <p className="caption tree-muted">
-              좋아요 {entry.likeCount} · 한 줄 응답 {entry.replyCount}
-            </p>
-          )}
+          {/* 지나가는 시민의 호응 (#83, 로그인 없음) */}
+          <StoryReactions entryId={entry.id} likeCount={entry.likeCount} replyCount={entry.replyCount} />
           <div className="page-bottom">
             <Link className="tc-btn tc-btn--primary" to={`/trees/${entry.tree.id}`}>
               이 나무의 이야기 모두 보기
