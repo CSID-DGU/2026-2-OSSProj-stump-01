@@ -292,7 +292,7 @@ export default function RecordNewPage() {
                     photos={photos}
                     onChange={setPhotos}
                     max={MAX_PHOTOS}
-                    help="사진이 있는 기록만 활동 순위에 들어가요."
+                    help="위치나 사진으로 확인된 기록만 활동 순위에 들어가요."
                   />
                 </>
               ) : (
