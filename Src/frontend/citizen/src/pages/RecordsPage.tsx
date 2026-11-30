@@ -54,6 +54,10 @@ export default function RecordsPage() {
           <span className="label-lg">월간 보고서 쓰기</span>
           <span className={openDays > 0 ? 'tc-row__value' : 'tc-row__value hours-help'}>{openDays > 0 ? `아직 안 낸 날 ${openDays}일` : '낼 기록 없음'}</span>
         </Link>
+        <Link className="tc-row records-link" to="/seasons">
+          <span className="label-lg">사계절 사진</span>
+          <span className="tc-row__value">보기</span>
+        </Link>
         <Link className="tc-row records-link" to="/volunteer-hours">
           <span className="label-lg">내 봉사시간</span>
           <span className="tc-row__value">

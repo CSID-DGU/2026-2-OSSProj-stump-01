@@ -170,9 +170,15 @@ function TreeDetailView({ treeId }: { treeId: number }) {
 
           <div className="page-bottom">
             {caregiver ? (
-              <Link className="tc-btn tc-btn--primary" to={`/trees/${tree.id}/story/new`}>
-                이야기 덧붙이기
-              </Link>
+              <>
+                <Link className="tc-btn tc-btn--primary" to={`/trees/${tree.id}/story/new`}>
+                  이야기 덧붙이기
+                </Link>
+                {/* 내 돌봄 기록 사진을 계절별로 (#47) */}
+                <Link className="tc-link tree-seasons-link" to={`/seasons?tree=${tree.id}`}>
+                  이 나무의 사계절 사진 보기
+                </Link>
+              </>
             ) : (
               <button className="tc-btn tc-btn--primary" type="button" onClick={becomeCaregiver}>
                 나도 이 나무 돌보미 하기

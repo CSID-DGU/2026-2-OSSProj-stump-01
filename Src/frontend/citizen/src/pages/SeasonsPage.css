@@ -1,0 +1,73 @@
+/* 사계절 사진 (#47) */
+
+.seasons {
+  gap: var(--space-5);
+}
+
+.seasons-muted {
+  color: var(--muted);
+}
+
+.seasons-center {
+  text-align: center;
+}
+
+.seasons-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.season {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+}
+
+.season__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.season__title .caption {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+/* 사진: 가로로 넘겨 보는 줄 (한 계절에 사진이 많아도 화면이 길어지지 않게) */
+.season__photos {
+  list-style: none;
+  margin: 0 calc(var(--space-6) * -1);
+  padding: 0 var(--space-6);
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.season__photo {
+  flex: 0 0 132px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  scroll-snap-align: start;
+}
+
+.season__photo img {
+  width: 132px;
+  height: 132px;
+  object-fit: cover;
+  display: block;
+  background: var(--subtle);
+}
+
+.season__date {
+  color: var(--muted);
+}
+
+.season__empty {
+  margin: 0;
+}
