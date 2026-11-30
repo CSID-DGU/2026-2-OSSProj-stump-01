@@ -2,12 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import TopBar from '../components/TopBar'
 import ChoiceGroup from '../components/ChoiceGroup'
+import PhotoPicker, { type PickedPhoto } from '../components/PhotoPicker'
 import { api, ApiError, type TreeDetail } from '../lib/api'
 import { isActiveCaregiver } from '../lib/caregiver'
 import { useAuth } from '../store/authStore'
 import './StoryWritePage.css'
 
 const BODY_MAX = 1000 // 서버(citizen/stories.ts)와 같은 기준 (임시값)
+const STORY_MAX_PHOTOS = 1 // 글 하나에 붙이는 사진 수 (서버 ENTRY_MAX_PHOTOS 와 같다)
 
 type Display = 'nickname' | 'real_name'
 type Visibility = 'public' | 'private'
@@ -26,6 +28,7 @@ export default function StoryWritePage() {
   const [body, setBody] = useState('')
   const [display, setDisplay] = useState<Display[]>(['nickname'])
   const [visibility, setVisibility] = useState<Visibility[]>(['public'])
+  const [photos, setPhotos] = useState<PickedPhoto[]>([]) // 붙일 사진 (STORY_MAX_PHOTOS장까지, #82)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
 
@@ -54,7 +57,7 @@ export default function StoryWritePage() {
     setError('')
     setSending(true)
     try {
-      await api.addStoryEntry(treeId, { body: body.trim(), authorDisplay: display[0], isPublic })
+      await api.addStoryEntry(treeId, { body: body.trim(), authorDisplay: display[0], isPublic, photo: photos[0]?.file })
       // 공개 글은 이야기 탭에서 바로 보인다. 비공개 글은 QR 페이지에 나오지 않으므로 안내와 함께 돌아간다
       navigate(`/trees/${treeId}${isPublic ? '' : '?saved=private'}`, { replace: true })
     } catch (err) {
@@ -103,6 +106,9 @@ export default function StoryWritePage() {
               </span>
             </div>
 
+            {/* 사진 한 장 (#82). 공개 글이면 QR 이야기 페이지에도 보인다 */}
+            <PhotoPicker label="사진 (선택)" photos={photos} onChange={setPhotos} max={STORY_MAX_PHOTOS} help="이 나무의 오늘 모습을 한 장 붙일 수 있어요." />
+
             <ChoiceGroup
               label="이름 표시"
               options={['nickname', 'real_name'] as Display[]}
@@ -146,6 +152,7 @@ function storyErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) return '이 나무의 승인된 돌보미만 이야기를 덧붙일 수 있어요.'
     if (err.status === 400 && err.message.includes('실명')) return '실명이 등록되어 있지 않아 실명으로 쓸 수 없어요. 별명으로 올려 주세요.'
+    if (err.status === 400 && err.message.includes('사진')) return '사진은 jpg·png·webp·heic 한 장만 붙일 수 있어요.'
     if (err.status === 400) return '글을 다시 확인해 주세요. (1000자까지)'
     if (err.status === 0) return err.message
   }

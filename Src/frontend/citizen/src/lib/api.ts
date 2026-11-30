@@ -123,6 +123,7 @@ export type StoryEntry = {
   body: string
   isPublic: boolean
   author: { displayName: string } // 글쓴 돌보미가 고른 이름만
+  photoUrl: string | null // 붙인 사진 (#82). 화면에서는 photoUrl()로 감싸 쓴다
   likeCount: number
   replyCount: number
   createdAt: string
@@ -502,8 +503,17 @@ export const api = {
   storyEntry: (id: number) => get<StoryEntryDetail>(`/story-entries/${id}`),
 
   // 이야기 덧붙이기 (#64). 그 나무의 승인된 돌보미(오늘이 활동 기간 안)만 쓸 수 있다(403)
-  addStoryEntry: (treeId: number, input: { body: string; authorDisplay: 'nickname' | 'real_name'; isPublic: boolean }) =>
-    post<StoryEntry>(`/trees/${treeId}/story/entries`, input),
+  // 사진(#82)이 있으면 multipart/form-data 로, 없으면 JSON 으로 보낸다
+  addStoryEntry: (treeId: number, input: { body: string; authorDisplay: 'nickname' | 'real_name'; isPublic: boolean; photo?: File }) => {
+    const { photo, ...fields } = input
+    if (!photo) return post<StoryEntry>(`/trees/${treeId}/story/entries`, fields)
+    const f = new FormData()
+    f.append('body', fields.body)
+    f.append('authorDisplay', fields.authorDisplay)
+    f.append('isPublic', String(fields.isPublic))
+    f.append('photos', photo)
+    return post<StoryEntry>(`/trees/${treeId}/story/entries`, f)
+  },
 
   // 신청할 수 있는 물품: 내가 승인된 돌보미인 나무의 관리청 물품만. 돌보미가 아니면 빈 목록
   rentalItems: () => get<{ items: AvailableItem[] }>('/rental-items'),

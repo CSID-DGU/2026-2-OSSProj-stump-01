@@ -1171,7 +1171,9 @@ paths:
     post:
       tags: [시민]
       summary: 이야기 덧붙이기
-      description: 그 나무의 승인된 돌보미(오늘이 활동 기간 안)만 쓴다(403). 나무의 이야기가 없으면 같이 만든다. 실명을 고르려면 실명이 등록되어 있어야 한다(400).
+      description: >-
+        그 나무의 승인된 돌보미(오늘이 활동 기간 안)만 쓴다(403). 나무의 이야기가 없으면 같이 만든다. 실명을 고르려면 실명이 등록되어 있어야 한다(400).
+        사진(#82)을 붙이려면 multipart/form-data 로 photos 칸에 1장 보낸다(2장 이상·이미지 아님은 400). 사진이 없으면 JSON 으로 보내도 된다.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
@@ -1186,6 +1188,15 @@ paths:
                 body: { type: string, minLength: 1, maxLength: 1000 }
                 authorDisplay: { type: string, enum: [nickname, real_name], default: nickname, description: 별명 / 실명 }
                 isPublic: { type: boolean, default: true, description: false 면 QR 이야기 페이지에 나오지 않는다 }
+          multipart/form-data:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+                authorDisplay: { type: string, enum: [nickname, real_name], default: nickname }
+                isPublic: { type: string, enum: ['true', 'false'], default: 'true' }
+                photos: { type: array, maxItems: 1, items: { type: string, format: binary }, description: jpg·png·webp·heic, 10MB까지 }
       responses:
         '201':
           description: 덧붙인 글
@@ -2278,6 +2289,7 @@ components:
           description: 글쓴 돌보미가 고른 이름만. 다른 신원 정보는 주지 않는다
           properties:
             displayName: { type: string, example: 은행지기 }
+        photoUrl: { type: [string, 'null'], example: /uploads/2b1c-example.jpg, description: 붙인 사진 (#82). 없으면 null }
         likeCount: { type: integer, description: 받은 좋아요 수 }
         replyCount: { type: integer, description: 받은 한 줄 응답 수 }
         createdAt: { type: string, format: date-time }

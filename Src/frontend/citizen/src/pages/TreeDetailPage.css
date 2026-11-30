@@ -86,3 +86,12 @@
   min-height: var(--tap-target);
   line-height: var(--tap-target);
 }
+
+/* 이야기에 붙인 사진 (#82): 글 폭에 맞추고 너무 길어지지 않게 */
+.tree-story__photo {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: cover;
+  background: var(--subtle);
+}

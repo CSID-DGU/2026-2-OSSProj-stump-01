@@ -1,3 +1,5 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
@@ -6,6 +8,10 @@ import { createApplication, createTree, createUser, resetData } from '../test/fi
 
 const api = createApp();
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+const UPLOAD_DIR = process.env.UPLOAD_DIR!;
+
+// 작은 가짜 이미지. 서버는 파일 형식(MIME)만 보고 내용은 해석하지 않는다.
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
 
 /** 오늘(한국 시간)에서 days일 옮긴 날짜 'YYYY-MM-DD' */
 function seoulDate(days = 0): string {
@@ -96,6 +102,66 @@ describe('POST /trees/:id/story/entries', () => {
   it('구청 담당자 계정은 403, 토큰 없으면 401', async () => {
     expect((await write({ body: '글' }, tree, officer.token)).status).toBe(403);
     expect((await request(api).post(`/trees/${tree}/story/entries`).send({ body: '글' })).status).toBe(401);
+  });
+});
+
+describe('POST /trees/:id/story/entries 사진 (#82)', () => {
+  /** multipart/form-data 로 글과 사진을 보낸다 */
+  function writeWithPhotos(fields: Record<string, string>, count: number, type = 'image/jpeg') {
+    let req = request(api).post(`/trees/${tree}/story/entries`).set(auth(me.token));
+    for (const [k, v] of Object.entries(fields)) req = req.field(k, v);
+    for (let i = 0; i < count; i++) req = req.attach('photos', JPEG, { filename: `leaf${i}.jpg`, contentType: type });
+    return req;
+  }
+  const uploadCount = () => (existsSync(UPLOAD_DIR) ? readdirSync(UPLOAD_DIR).length : 0);
+
+  it('사진 한 장을 붙이면 저장되고, 목록과 글 하나 조회에 photoUrl 로 나온다', async () => {
+    await approveCaregiver(me.id, tree);
+
+    const res = await writeWithPhotos({ body: '꽃이 피었어요', isPublic: 'true', authorDisplay: 'nickname' }, 1);
+
+    expect(res.status).toBe(201);
+    expect(res.body.photoUrl).toMatch(/^\/uploads\/[0-9a-f-]+\.jpg$/);
+    expect(res.body.isPublic).toBe(true);
+    expect(existsSync(join(UPLOAD_DIR, res.body.photoUrl.split('/').pop()))).toBe(true);
+    const list = await request(api).get(`/trees/${tree}/story`);
+    expect(list.body.entries[0].photoUrl).toBe(res.body.photoUrl);
+    const one = await request(api).get(`/story-entries/${res.body.id}`);
+    expect(one.body.photoUrl).toBe(res.body.photoUrl);
+  });
+
+  it('multipart 로 보낸 isPublic "false" 는 비공개 글이 된다', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await writeWithPhotos({ body: '나만 볼래요', isPublic: 'false' }, 1);
+    expect(res.status).toBe(201);
+    expect(res.body.isPublic).toBe(false);
+  });
+
+  it('사진 없이 JSON 으로 쓰면 photoUrl 은 null', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await write({ body: '글만' });
+    expect(res.body.photoUrl).toBeNull();
+  });
+
+  it('사진을 두 장 넘게 붙이면 400 이고 저장한 사진은 지운다', async () => {
+    await approveCaregiver(me.id, tree);
+    const before = uploadCount();
+    const res = await writeWithPhotos({ body: '사진 두 장' }, 2);
+    expect(res.status).toBe(400);
+    expect(uploadCount()).toBe(before);
+  });
+
+  it('돌보미가 아니면 403 이고 저장한 사진은 지운다', async () => {
+    const before = uploadCount();
+    const res = await writeWithPhotos({ body: '돌보미 아님' }, 1);
+    expect(res.status).toBe(403);
+    expect(uploadCount()).toBe(before);
+  });
+
+  it('이미지가 아닌 파일은 400', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await writeWithPhotos({ body: '글' }, 1, 'text/plain');
+    expect(res.status).toBe(400);
   });
 });
 
