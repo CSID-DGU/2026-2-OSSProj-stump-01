@@ -131,6 +131,30 @@ export type StoryEntry = {
 // [서쪽 경도, 남쪽 위도, 동쪽 경도, 북쪽 위도]
 export type Bbox = [number, number, number, number]
 
+// ---- 타입 (openapi.yaml 의 교육, #10 #34) ----
+export type EducationArea = { id: string; name: string } // 안전·신고·기록·폭염기 활동·운영
+
+export type EducationCard = {
+  id: string
+  area: string
+  order: number // 영역 안에서 보여 줄 순서
+  title: string
+  body: string
+  points: string[]
+}
+
+export type QuizQuestion = { id: string; area: string; question: string; choices: string[] } // 정답은 오지 않는다
+
+export type QuizResult = {
+  passed: boolean
+  score: number // 맞힌 문항 수
+  total: number
+  passScore: number // 통과에 필요한 정답 수
+  safetyAllCorrect: boolean // 안전 문항을 모두 맞혔는지 (통과 조건)
+  educationCompletedAt: string | null
+  results: { questionId: string; area: string; cardId: string; choice: number; answer: number; correct: boolean; explanation: string }[]
+}
+
 // ---- 타입 (openapi.yaml 의 호응·단체, #65 #66) ----
 export type ReactionKind = 'like' | 'reply' // 좋아요 / 한 줄 응답
 
@@ -541,4 +565,14 @@ export const api = {
   // 관심 구간 리포트 (회원 누구나, 익명 합계). CSV는 downloadFile로 받는다
   sectionReport: (id: number, month: string) => get<SectionReport>(`/organizations/${id}/section-report?month=${month}`),
   sectionReportCsvPath: (id: number, month: string) => `/organizations/${id}/section-report?month=${month}&format=csv`,
+
+  // ---- 돌보미 교육 (#10) ----
+  // 교육 카드 (로그인 없음): 영역 순서, 영역 안 order 순서
+  educationCards: () => get<{ areas: EducationArea[]; cards: EducationCard[] }>('/education/cards'),
+
+  // 퀴즈 10문항 받기 (영역별로 무작위). 정답·풀이는 주지 않는다
+  quiz: () => get<{ passScore: number; questions: QuizQuestion[] }>('/education/quiz'),
+
+  // 퀴즈 제출·채점. 통과하면 교육 이수가 기록된다. choice는 받은 choices의 원래 위치(0부터)
+  submitQuiz: (answers: { questionId: string; choice: number }[]) => post<QuizResult>('/education/quiz', { answers }),
 }

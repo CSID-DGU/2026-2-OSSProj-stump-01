@@ -38,12 +38,12 @@ export default function MePage() {
           <span>받은 호응</span>
           <span className="tc-row__value">보기</span>
         </Link>
-        <div className="tc-row">
+        <Link className="tc-row me-link" to="/education">
           <span>돌보미 교육</span>
           <span className={user.educationCompleted ? 'tc-row__value' : 'tc-row__value tc-row__value--earth'}>
-            {user.educationCompleted ? '이수함' : '아직 안 함'}
+            {user.educationCompleted ? '이수함' : '아직 안 함 · 시작하기'}
           </span>
-        </div>
+        </Link>
         <Link className="tc-row me-link" to="/applications">
           <span>돌보미 신청 현황</span>
           <span className="tc-row__value">보기</span>

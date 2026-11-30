@@ -18,6 +18,8 @@ import SignupPage from './pages/SignupPage'
 import StoryEntryPage from './pages/StoryEntryPage'
 import StoryWritePage from './pages/StoryWritePage'
 import OrganizationPage from './pages/OrganizationPage'
+import EducationPage from './pages/EducationPage'
+import QuizPage from './pages/QuizPage'
 import ReceivedReactionsPage from './pages/ReceivedReactionsPage'
 import TreeDetailPage from './pages/TreeDetailPage'
 import VolunteerHoursPage from './pages/VolunteerHoursPage'
@@ -38,6 +40,7 @@ export default function App() {
         {/* 로그인 없이 */}
         <Route path="login" element={<LoginPage />} />
         <Route path="signup" element={<SignupPage />} />
+        <Route path="education" element={<EducationPage />} />
         <Route element={<AppLayout />}>
           <Route path="map" element={<MapPage />} />
           <Route path="trees/:id" element={<TreeDetailPage />} />
@@ -58,6 +61,7 @@ export default function App() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="me/profile" element={<ProfilePage />} />
           <Route path="me/reactions" element={<ReceivedReactionsPage />} />
+          <Route path="education/quiz" element={<QuizPage />} />
           <Route path="apply" element={<ApplyPage />} />
           <Route path="applications" element={<MyApplicationsPage />} />
           <Route path="trees/:id/story/new" element={<StoryWritePage />} />
