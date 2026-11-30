@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import TopBar from '../components/TopBar'
 import StoryReactions from '../components/StoryReactions'
-import { api, ApiError, type StoryEntryDetail } from '../lib/api'
+import { api, ApiError, photoUrl, type StoryEntryDetail } from '../lib/api'
 import { formatLongDate, toDateKey } from '../lib/date'
 import './TreeDetailPage.css'
 
@@ -48,6 +48,7 @@ export default function StoryEntryPage() {
             </h1>
           </div>
           <p className="tree-story__body">{entry.body}</p>
+          {entry.photoUrl && <img className="tree-story__photo" src={photoUrl(entry.photoUrl)} alt={`${entry.author.displayName} 님의 이야기 사진`} />}
           {/* 지나가는 시민의 호응 (#83, 로그인 없음) */}
           <StoryReactions entryId={entry.id} likeCount={entry.likeCount} replyCount={entry.replyCount} />
           <div className="page-bottom">

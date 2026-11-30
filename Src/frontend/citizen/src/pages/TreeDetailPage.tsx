@@ -4,7 +4,7 @@ import FindMyTree from '../components/FindMyTree'
 import TopBar from '../components/TopBar'
 import StoryReactions from '../components/StoryReactions'
 import TreeRingsPanel from '../components/TreeRingsPanel'
-import { api, ApiError, type SpeciesCard, type StoryEntry, type TreeDetail } from '../lib/api'
+import { api, ApiError, photoUrl, type SpeciesCard, type StoryEntry, type TreeDetail } from '../lib/api'
 import { isActiveCaregiver, isMyTree } from '../lib/caregiver'
 import { formatShortDate, toDateKey } from '../lib/date'
 import { addToCart } from '../store/applyCart'
@@ -205,6 +205,7 @@ function StoryList({ entries }: { entries: StoryEntry[] }) {
             {formatShortDate(toDateKey(new Date(e.createdAt)))}, {e.author.displayName}
           </span>
           <p className="tree-story__body">{e.body}</p>
+          {e.photoUrl && <img className="tree-story__photo" src={photoUrl(e.photoUrl)} alt={`${e.author.displayName} 님의 이야기 사진`} loading="lazy" />}
           {/* 지나가는 시민의 호응: 좋아요·한 줄 응답 (#83, 로그인 없음) */}
           <StoryReactions entryId={e.id} likeCount={e.likeCount} replyCount={e.replyCount} />
         </li>
