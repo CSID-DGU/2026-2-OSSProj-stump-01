@@ -21,6 +21,7 @@ import OrganizationPage from './pages/OrganizationPage'
 import EducationPage from './pages/EducationPage'
 import QuizPage from './pages/QuizPage'
 import RewardsPage from './pages/RewardsPage'
+import SeasonsPage from './pages/SeasonsPage'
 import ReceivedReactionsPage from './pages/ReceivedReactionsPage'
 import TreeDetailPage from './pages/TreeDetailPage'
 import VolunteerHoursPage from './pages/VolunteerHoursPage'
@@ -64,6 +65,7 @@ export default function App() {
           <Route path="me/reactions" element={<ReceivedReactionsPage />} />
           <Route path="education/quiz" element={<QuizPage />} />
           <Route path="rewards" element={<RewardsPage />} />
+          <Route path="seasons" element={<SeasonsPage />} />
           <Route path="apply" element={<ApplyPage />} />
           <Route path="applications" element={<MyApplicationsPage />} />
           <Route path="trees/:id/story/new" element={<StoryWritePage />} />

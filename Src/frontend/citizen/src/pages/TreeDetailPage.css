@@ -78,3 +78,11 @@
   color: var(--ink);
   font-weight: 700;
 }
+
+/* 사계절 사진 링크 (#47) */
+.tree-seasons-link {
+  display: block;
+  text-align: center;
+  min-height: var(--tap-target);
+  line-height: var(--tap-target);
+}
