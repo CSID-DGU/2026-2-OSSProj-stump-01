@@ -1,0 +1,188 @@
+/* 돌보미 교육 카드·퀴즈 (#42) */
+
+.edu-muted {
+  color: var(--muted);
+}
+
+.edu-center {
+  text-align: center;
+}
+
+.edu-area {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* 진행 표시: 가는 막대 여러 개 */
+.edu-progress {
+  display: flex;
+  gap: 3px;
+}
+
+.edu-progress__dot {
+  flex: 1;
+  height: 3px;
+  background: var(--line);
+}
+
+.edu-progress__dot.is-done {
+  background: var(--primary);
+}
+
+/* 카드 한 장: 상자 없이 넓은 글 */
+.edu-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 360px;
+  padding: var(--space-2) 0 var(--space-4);
+  touch-action: pan-y; /* 세로 스크롤은 브라우저에, 가로 밀기는 카드에 */
+  user-select: none;
+  outline: none;
+}
+
+.edu-card:focus-visible {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
+.edu-card__title {
+  margin: 0;
+}
+
+.edu-card__body {
+  font-size: 17px;
+  line-height: 28px;
+  margin: 0;
+}
+
+.edu-card__points {
+  margin: 0;
+  padding: var(--space-3) 0 0 var(--space-4);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.edu-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.edu-skip {
+  display: block;
+  text-align: center;
+  min-height: var(--tap-target);
+  line-height: var(--tap-target);
+}
+
+/* 퀴즈 */
+.quiz-q {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.quiz-q__title {
+  font-size: 20px;
+  line-height: 30px;
+  padding: 0;
+  margin-bottom: var(--space-4);
+}
+
+.quiz-choices {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 보기: 가는 선으로 나눈 줄. 고르면 초록 글자와 채운 번호 */
+.quiz-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--tap-target);
+  padding: var(--space-3) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 23px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.quiz-choice:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.quiz-choice__mark {
+  flex: 0 0 24px;
+  height: 24px;
+  border: 1px solid var(--line-strong, var(--muted));
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.quiz-choice[aria-pressed='true'] {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.quiz-choice[aria-pressed='true'] .quiz-choice__mark {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.quiz-choice:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.quiz-pass {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.quiz-fail {
+  color: var(--earth);
+  font-weight: 700;
+}
+
+.quiz-review__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.quiz-review__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.quiz-review__q {
+  margin: 0 0 var(--space-1);
+}
+
+/* 결과 제목 위의 "통과했어요"는 page-title의 회색 글자보다 앞서게 */
+.page-title .quiz-pass,
+.page-title .quiz-fail {
+  font-weight: 700;
+}
+.page-title .quiz-pass { color: var(--primary); }
+.page-title .quiz-fail { color: var(--earth); }
