@@ -182,3 +182,40 @@
   display: block;
   text-align: left;
 }
+
+/* 회원 한 줄을 누르면 그 회원의 활동이 펼쳐진다 */
+.org-member__head {
+  cursor: pointer;
+  list-style: none;
+}
+.org-member__head::-webkit-details-marker {
+  display: none;
+}
+.org-member__head::after {
+  content: '›';
+  margin-left: 8px;
+  color: var(--muted);
+}
+.org-member[open] .org-member__head::after {
+  content: '⌄';
+}
+.org-member__body {
+  padding: 0 0 12px;
+}
+.org-activities {
+  list-style: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.org-activity {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+}
+.org-activity__main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
