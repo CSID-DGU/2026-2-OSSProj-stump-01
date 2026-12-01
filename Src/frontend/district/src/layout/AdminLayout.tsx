@@ -25,6 +25,7 @@ export function AdminLayout() {
       label: '신고 처리',
       count: data ? data.incidentReports.pending + data.incidentReports.inspecting : undefined,
     },
+    { to: '/participants', label: '돌보미·단체', count: null },
     { to: '/exports', label: '상부 보고', count: null },
   ];
 

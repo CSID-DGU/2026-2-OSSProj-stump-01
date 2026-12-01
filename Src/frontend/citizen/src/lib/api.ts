@@ -192,7 +192,15 @@ export type OrganizationSummary = {
   memberCount: number
   totals: { minutes: number; count: number; treeCount: number; activityDays: number }
   sections: { district: string; place: string; minutes: number; count: number; treeCount: number; memberCount: number }[]
-  members: { nickname: string; role: 'admin' | 'member'; minutes: number; count: number; treeCount: number }[] // 별명 외 신원 정보 없음
+  members: { userId: number; nickname: string; role: 'admin' | 'member'; minutes: number; count: number; treeCount: number }[] // 별명 외 신원 정보 없음
+}
+
+// 같은 단체 회원 한 명의 그 달 활동 (사진·메모·실명 없음)
+export type MemberActivities = {
+  organization: { id: number; name: string }
+  month: string
+  member: { userId: number; nickname: string; role: 'admin' | 'member' }
+  activities: { id: number; date: string; tree: { id: number; name: string }; activityKinds: string[]; minutes: number }[] // 최근 날짜 먼저
 }
 
 export type OrganizationSection = { id: number; district: string; place: string; treeCount: number; createdAt: string }
@@ -604,6 +612,10 @@ export const api = {
 
   // 단체 리포트 (관리자만): 그 달 회원 활동 합계·구간별·회원별
   organizationSummary: (id: number, month: string) => get<OrganizationSummary>(`/organizations/${id}/summary?month=${month}`),
+
+  // 같은 단체 회원 한 명의 그 달 활동 (단체 회원만)
+  memberActivities: (id: number, userId: number, month: string) =>
+    get<MemberActivities>(`/organizations/${id}/members/${userId}/activities?month=${month}`),
 
   // 관심 구간 (회원 누구나 보기, 관리자만 더하기·지우기)
   organizationSections: (id: number) => get<{ sections: OrganizationSection[] }>(`/organizations/${id}/sections`),

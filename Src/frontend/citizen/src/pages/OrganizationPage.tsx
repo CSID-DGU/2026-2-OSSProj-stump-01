@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import PageTitle from '../components/PageTitle'
 import ChoiceGroup from '../components/ChoiceGroup'
 import { formatMinutes } from '../content/recordOptions'
-import { api, ApiError, downloadFile, type MyOrganization, type OrganizationSection, type OrganizationSummary, type SectionReport } from '../lib/api'
+import { api, ApiError, downloadFile, type MemberActivities, type MyOrganization, type OrganizationSection, type OrganizationSummary, type SectionReport } from '../lib/api'
 import { currentMonthKey, formatMonth, shiftMonth } from '../lib/date'
 import './OrganizationPage.css'
 
@@ -18,8 +18,9 @@ const TREE_STATUS = {
 // 하단 탭 "우리 단체" (#83, API #66)
 // 환경단체·학교·기업이 회원 활동을 단체 이름으로 묶어 본다. 단체는 기록을 읽기만 하고 상태를 바꾸지 않는다(경계 규칙).
 // - 단체가 없으면: 초대 코드로 연결하거나 단체를 만든다
-// - 회원: 관심 구간 리포트(익명 합계)
-// - 관리자: 초대 코드, 이번 달 회원 활동 합계·구간별·회원별, 관심 구간 관리, CSV 받기
+// - 회원·관리자: 이번 달 회원 활동 합계·구간별·회원별, 회원을 누르면 그 회원의 활동(날짜·나무·한 일·시간), 관심 구간 리포트(익명 합계)
+//   같은 단체 회원끼리만 별명과 활동이 보인다. 실명·연락처·사진·메모는 보이지 않는다(CLAUDE.md 절대 규칙)
+// - 관리자만: 초대 코드, 관심 구간 관리, CSV 받기
 export default function OrganizationPage() {
   const [orgs, setOrgs] = useState<MyOrganization[] | null>(null)
   const [error, setError] = useState('')
@@ -185,7 +186,7 @@ function OrganizationView({ org }: { org: MyOrganization }) {
   useEffect(() => {
     let alive = true
     Promise.all([
-      isAdmin ? api.organizationSummary(org.id, month) : Promise.resolve(null),
+      api.organizationSummary(org.id, month),
       api.sectionReport(org.id, month),
       api.organizationSections(org.id),
     ])
@@ -202,7 +203,7 @@ function OrganizationView({ org }: { org: MyOrganization }) {
     return () => {
       alive = false
     }
-  }, [org.id, isAdmin, month, reloadKey])
+  }, [org.id, month, reloadKey])
 
   const earliest = shiftMonth(thisMonth, -MONTHS_BACK)
 
@@ -226,7 +227,7 @@ function OrganizationView({ org }: { org: MyOrganization }) {
         </p>
       )}
 
-      {/* 관리자: 회원 활동 리포트 */}
+      {/* 회원 활동 리포트 (단체 회원 누구나) */}
       {summary && (
         <section className="org-section" aria-labelledby="org-summary">
           <h2 id="org-summary" className="tc-section-title">
@@ -257,17 +258,14 @@ function OrganizationView({ org }: { org: MyOrganization }) {
 
           <h3 className="caption org-sub">회원별</h3>
           <ul className="tc-rows org-list">
-            {summary.members.map((m, i) => (
-              <li key={`${m.nickname}-${i}`} className="tc-row">
-                <span>
-                  {m.nickname}
-                  {m.role === 'admin' && <span className="caption org-muted"> · 관리자</span>}
-                </span>
-                <span className={m.count > 0 ? 'tc-row__value' : 'tc-row__value org-muted'}>{m.count > 0 ? `${formatMinutes(m.minutes)} · ${m.count}건` : '이번 달 기록 없음'}</span>
+            {summary.members.map((m) => (
+              <li key={`${m.userId}-${month}`}>
+                {/* 달이 바뀌면 key가 바뀌어 새로 만든다(펼친 상태·받은 활동이 지난달 것으로 남지 않게) */}
+                <MemberRow orgId={org.id} month={month} member={m} />
               </li>
             ))}
           </ul>
-          <p className="caption org-muted">구청 승인과 상관없이 회원들이 남긴 기록 그대로예요. 별명과 합계만 보여요.</p>
+          <p className="caption org-muted">구청 승인과 상관없이 회원들이 남긴 기록 그대로예요. 회원을 누르면 활동이 보여요. 같은 단체 회원끼리만 별명과 활동이 보이고, 실명·사진·메모는 보이지 않아요.</p>
         </section>
       )}
 
@@ -492,5 +490,58 @@ function CsvButton({ orgId, orgName, month }: { orgId: number; orgName: string; 
       </button>
       {error && <span className="tc-field__error">{error}</span>}
     </div>
+  )
+}
+
+// 회원 한 줄. 누르면 그 회원의 그 달 활동을 불러와 펼친다(같은 단체 회원만 볼 수 있다)
+function MemberRow({ orgId, month, member }: { orgId: number; month: string; member: OrganizationSummary['members'][number] }) {
+  const [open, setOpen] = useState(false)
+  const [data, setData] = useState<MemberActivities | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!open || data || member.count === 0) return
+    let alive = true
+    api
+      .memberActivities(orgId, member.userId, month)
+      .then((d) => alive && setData(d))
+      .catch((e) => alive && setError(e instanceof ApiError ? e.message : '활동을 불러오지 못했어요.'))
+    return () => {
+      alive = false
+    }
+  }, [open, data, orgId, member.userId, member.count, month])
+
+  return (
+    <details className="org-member" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary className="tc-row org-member__head">
+        <span>
+          {member.nickname}
+          {member.role === 'admin' && <span className="caption org-muted"> · 관리자</span>}
+        </span>
+        <span className={member.count > 0 ? 'tc-row__value' : 'tc-row__value org-muted'}>
+          {member.count > 0 ? `${formatMinutes(member.minutes)} · ${member.count}건` : '이번 달 기록 없음'}
+        </span>
+      </summary>
+      {member.count === 0 ? null : error ? (
+        <p className="tc-field__error" role="alert">
+          {error}
+        </p>
+      ) : !data ? (
+        <p className="caption org-muted org-member__body">불러오는 중…</p>
+      ) : (
+        <ul className="org-member__body org-activities">
+          {data.activities.map((a) => (
+            <li key={a.id} className="org-activity">
+              <span className="caption org-muted">{a.date.slice(5).replace('-', '.')}</span>
+              <span className="org-activity__main">
+                {a.tree.name}
+                {a.activityKinds.length > 0 && <span className="caption org-muted"> · {a.activityKinds.join(', ')}</span>}
+              </span>
+              <span className="caption">{formatMinutes(a.minutes)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   )
 }

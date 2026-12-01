@@ -2,12 +2,14 @@
 // - 가입(회원 계정)은 하나로 두고, 가입한 시민이 단체를 만들거나 초대 코드로 단체에 연결한다
 // - 단체 관리자는 users.role 이 아니라 organization_members.role = 'admin' 으로 판단한다(#3). 관리자도 자기 나무를 돌보는 돌보미다
 // - 단체는 회원 기록을 읽고 묶어 볼 뿐 상태를 바꾸지 않는다(CLAUDE.md 경계 규칙)
+// - 같은 단체 회원끼리는 별명과 활동(날짜·나무·한 일·시간)을 본다. 실명·연락처·사진·메모는 보이지 않는다(CLAUDE.md 절대 규칙)
 import { randomInt } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../common/auth.js';
 import { getPool, withTransaction, type Db } from '../common/db.js';
 import { HttpError, notFound } from '../common/errors.js';
+import { treeNameSql } from '../common/tree-name.js';
 import { summarizeOrganization, type MemberRow, type OrgActivityRow, type OrganizationSummary } from './organization-summary.js';
 
 // ── 기준값 ──
@@ -21,6 +23,8 @@ const idParam = z.object({ id: z.coerce.number().int().positive() });
 const createBody = z.object({ name: z.string().trim().min(1).max(NAME_MAX_LENGTH) });
 const joinBody = z.object({ inviteCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/, '초대 코드 형식이 아니다.') });
 const summaryQuery = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, '달은 YYYY-MM 형식이다.') });
+const memberParam = z.object({ id: z.coerce.number().int().positive(), userId: z.coerce.number().int().positive() });
+const KIND_SEPARATOR = ', '; // records.activity_kind 에 '한 일'을 이어 저장한 구분자 (citizen/records.ts 와 같다)
 
 // ── 응답 형식 ──
 export type MyOrganizationView = {
@@ -33,6 +37,27 @@ export type MyOrganizationView = {
 };
 
 export type OrganizationSummaryView = OrganizationSummary & { organization: { id: number; name: string }; month: string };
+
+/** 같은 단체 회원 한 명의 그 달 활동. 사진·메모·실명은 담지 않는다 */
+export type MemberActivitiesView = {
+  organization: { id: number; name: string };
+  month: string;
+  member: { userId: number; nickname: string; role: 'admin' | 'member' };
+  activities: { id: number; date: string; tree: { id: number; name: string }; activityKinds: string[]; minutes: number }[]; // 최근 날짜 먼저
+};
+
+/** 단체와 내 역할. 없는 단체 404, 그 단체 회원이 아니면 403 */
+async function orgForMember(pool: Db, orgId: number, userId: number): Promise<{ name: string; role: 'admin' | 'member' }> {
+  const { rows } = await pool.query<{ name: string; my_role: 'admin' | 'member' | null }>(
+    `SELECT o.name, (SELECT m.role FROM organization_members m WHERE m.organization_id = o.id AND m.user_id = $2) AS my_role
+     FROM organizations o WHERE o.id = $1`,
+    [orgId, userId],
+  );
+  const org = rows[0];
+  if (!org) throw notFound('단체를 찾을 수 없다.');
+  if (org.my_role === null) throw new HttpError(403, 'FORBIDDEN', '그 단체 회원만 볼 수 있다.');
+  return { name: org.name, role: org.my_role };
+}
 
 function makeInviteCode(): string {
   return Array.from({ length: INVITE_CODE_LENGTH }, () => INVITE_CODE_ALPHABET[randomInt(INVITE_CODE_ALPHABET.length)]).join('');
@@ -128,20 +153,12 @@ organizationsRouter.get('/me', async (req, res) => {
   res.json({ organizations });
 });
 
-// 단체 리포트: 그 단체 관리자만. 그 달 회원 활동을 도로 구간별·회원별로 묶는다(읽기만)
+// 단체 리포트: 그 단체 회원(관리자·회원)이 본다. 그 달 회원 활동을 도로 구간별·회원별로 묶는다(읽기만)
 organizationsRouter.get('/:id/summary', async (req, res) => {
   const { id } = idParam.parse(req.params);
   const { month } = summaryQuery.parse(req.query);
   const pool = getPool();
-
-  const { rows: orgs } = await pool.query<{ name: string; my_role: 'admin' | 'member' | null }>(
-    `SELECT o.name, (SELECT m.role FROM organization_members m WHERE m.organization_id = o.id AND m.user_id = $2) AS my_role
-     FROM organizations o WHERE o.id = $1`,
-    [id, req.user!.id],
-  );
-  const org = orgs[0];
-  if (!org) throw notFound('단체를 찾을 수 없다.');
-  if (org.my_role !== 'admin') throw new HttpError(403, 'FORBIDDEN', '단체 관리자만 단체 리포트를 볼 수 있다.');
+  const org = await orgForMember(pool, id, req.user!.id);
 
   const [members, activities] = await Promise.all([
     pool.query<{ user_id: number; nickname: string; role: 'admin' | 'member' }>(
@@ -174,6 +191,45 @@ organizationsRouter.get('/:id/summary', async (req, res) => {
     organization: { id, name: org.name },
     month,
     ...summarizeOrganization(memberRows, activityRows),
+  };
+  res.json(view);
+});
+
+// 회원 한 명의 그 달 활동: 같은 단체 회원만. 날짜·나무·한 일·시간만 주고 사진·메모·실명은 주지 않는다(읽기만)
+organizationsRouter.get('/:id/members/:userId/activities', async (req, res) => {
+  const { id, userId } = memberParam.parse(req.params);
+  const { month } = summaryQuery.parse(req.query);
+  const pool = getPool();
+  const org = await orgForMember(pool, id, req.user!.id);
+
+  const { rows: members } = await pool.query<{ nickname: string; role: 'admin' | 'member' }>(
+    `SELECT u.nickname, m.role FROM organization_members m JOIN users u ON u.id = m.user_id
+     WHERE m.organization_id = $1 AND m.user_id = $2`,
+    [id, userId],
+  );
+  const member = members[0];
+  if (!member) throw notFound('이 단체 회원이 아니다.');
+
+  const { rows } = await pool.query<{ id: number; date: string; tree_id: number; tree_name: string; activity_kind: string | null; minutes: number }>(
+    `SELECT r.id, to_char(r.activity_date, 'YYYY-MM-DD') AS date, t.id AS tree_id, ${treeNameSql('t')} AS tree_name,
+            r.activity_kind, r.duration_min AS minutes
+     FROM records r JOIN trees t ON t.id = r.tree_id
+     WHERE r.user_id = $1 AND r.type = 'activity'
+       AND r.activity_date >= to_date($2, 'YYYY-MM') AND r.activity_date < to_date($2, 'YYYY-MM') + interval '1 month'
+     ORDER BY r.activity_date DESC, r.recorded_at DESC, r.id DESC`,
+    [userId, month],
+  );
+  const view: MemberActivitiesView = {
+    organization: { id, name: org.name },
+    month,
+    member: { userId, nickname: member.nickname, role: member.role },
+    activities: rows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      tree: { id: r.tree_id, name: r.tree_name },
+      activityKinds: r.activity_kind ? r.activity_kind.split(KIND_SEPARATOR) : [],
+      minutes: r.minutes,
+    })),
   };
   res.json(view);
 });

@@ -77,7 +77,7 @@ describe('GET /organizations/me', () => {
 });
 
 describe('GET /organizations/:id/summary', () => {
-  it('관리자는 그 달 회원 활동을 합계·도로 구간별·회원별(별명만)로 본다', async () => {
+  it('단체 회원은 그 달 회원 활동을 합계·도로 구간별·회원별(별명만)로 본다', async () => {
     const admin = await createUser({ nickname: '관리자' });
     const member = await createUser({ nickname: '나무사랑' });
     const idle = await createUser({ nickname: '쉬는중' });
@@ -98,7 +98,7 @@ describe('GET /organizations/:id/summary', () => {
     await createActivity({ userId: outsider.id, treeId: sopa1, date: '2026-11-05', minutes: 60 }); // 회원 아님
     await createIncident({ userId: member.id, treeId: sopa1, createdAt: '2026-11-06T10:00:00+09:00' }); // 신고는 활동이 아니다
 
-    const res = await request(api).get(`/organizations/${org.id}/summary?month=2026-11`).set(auth(admin.token));
+    const res = await request(api).get(`/organizations/${org.id}/summary?month=2026-11`).set(auth(member.token)); // 관리자가 아닌 회원도 본다
 
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ organization: { id: org.id, name: org.name }, month: '2026-11', memberCount: 3 });
@@ -108,15 +108,15 @@ describe('GET /organizations/:id/summary', () => {
       { district: '중구', place: '을지로', minutes: 15, count: 1, treeCount: 1, memberCount: 1 },
     ]);
     expect(res.body.members).toEqual([
-      { nickname: '나무사랑', role: 'member', minutes: 75, count: 3, treeCount: 2 },
-      { nickname: '관리자', role: 'admin', minutes: 30, count: 1, treeCount: 1 },
-      { nickname: '쉬는중', role: 'member', minutes: 0, count: 0, treeCount: 0 },
+      { userId: member.id, nickname: '나무사랑', role: 'member', minutes: 75, count: 3, treeCount: 2 },
+      { userId: admin.id, nickname: '관리자', role: 'admin', minutes: 30, count: 1, treeCount: 1 },
+      { userId: idle.id, nickname: '쉬는중', role: 'member', minutes: 0, count: 0, treeCount: 0 },
     ]);
-    // 별명 말고 다른 신원 정보는 주지 않는다
-    expect(JSON.stringify(res.body)).not.toMatch(/실명|@test\.local|userId/);
+    // 별명 말고 다른 신원 정보(실명·이메일)는 주지 않는다
+    expect(JSON.stringify(res.body)).not.toMatch(/실명|@test\.local/);
   });
 
-  it('회원·단체 밖 사람은 403, 없는 단체는 404, 달 형식이 틀리면 400, 로그인 없으면 401', async () => {
+  it('단체 밖 사람은 403, 없는 단체는 404, 달 형식이 틀리면 400, 로그인 없으면 401', async () => {
     const admin = await createUser();
     const member = await createUser();
     const org = (await createOrg(admin)).body;
@@ -124,11 +124,54 @@ describe('GET /organizations/:id/summary', () => {
     const summary = (user: User, id = org.id, month = '2026-11') =>
       request(api).get(`/organizations/${id}/summary?month=${month}`).set(auth(user.token));
 
-    expect((await summary(member)).status).toBe(403);
+    expect((await summary(member)).status).toBe(200);
     expect((await summary(await createUser())).status).toBe(403);
     expect((await summary(admin, 999999)).status).toBe(404);
     expect((await summary(admin, org.id, '2026-13')).status).toBe(400);
     expect((await summary(admin, org.id, '202611')).status).toBe(400);
     expect((await request(api).get(`/organizations/${org.id}/summary?month=2026-11`)).status).toBe(401);
+  });
+});
+
+describe('GET /organizations/:id/members/:userId/activities', () => {
+  it('같은 단체 회원은 다른 회원의 그 달 활동(날짜·나무·한 일·시간)을 최근 순으로 본다. 사진·메모·실명은 없다', async () => {
+    const admin = await createUser({ nickname: '관리자' });
+    const member = await createUser({ nickname: '나무사랑' });
+    const org = (await createOrg(admin)).body;
+    await join(member, org.inviteCode);
+    const sopa = await createTree({ roadName: '소파로' });
+    await createActivity({ userId: admin.id, treeId: sopa, date: '2026-11-03', minutes: 30 });
+    await createActivity({ userId: admin.id, treeId: sopa, date: '2026-11-20', minutes: 60 });
+    await createActivity({ userId: admin.id, treeId: sopa, date: '2026-10-31', minutes: 99 }); // 지난달
+    await getPool().query(
+      "UPDATE records SET activity_kind = '보호틀 정리, 쓰레기 줍기', memo = '비밀 메모', photo_url = '/uploads/secret.jpg' WHERE user_id = $1 AND activity_date = '2026-11-20'",
+      [admin.id],
+    );
+
+    const res = await request(api).get(`/organizations/${org.id}/members/${admin.id}/activities?month=2026-11`).set(auth(member.token));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ organization: { id: org.id }, month: '2026-11', member: { userId: admin.id, nickname: '관리자', role: 'admin' } });
+    expect(res.body.activities.map((a: { date: string; minutes: number; activityKinds: string[] }) => [a.date, a.minutes, a.activityKinds])).toEqual([
+      ['2026-11-20', 60, ['보호틀 정리', '쓰레기 줍기']],
+      ['2026-11-03', 30, []],
+    ]);
+    expect(res.body.activities[0].tree).toMatchObject({ id: sopa, name: expect.any(String) });
+    expect(JSON.stringify(res.body)).not.toMatch(/비밀 메모|secret\.jpg|실명|@test\.local/);
+  });
+
+  it('단체 밖 사람은 403, 그 단체 회원이 아닌 사람의 활동은 404, 달 형식이 틀리면 400', async () => {
+    const admin = await createUser();
+    const member = await createUser();
+    const outsider = await createUser();
+    const org = (await createOrg(admin)).body;
+    await join(member, org.inviteCode);
+    const activities = (user: User, target: number, month = '2026-11') =>
+      request(api).get(`/organizations/${org.id}/members/${target}/activities?month=${month}`).set(auth(user.token));
+
+    expect((await activities(outsider, member.id)).status).toBe(403);
+    expect((await activities(member, outsider.id)).status).toBe(404);
+    expect((await activities(member, member.id, '2026-13')).status).toBe(400);
+    expect((await request(api).get(`/organizations/${org.id}/members/${member.id}/activities?month=2026-11`)).status).toBe(401);
   });
 });
