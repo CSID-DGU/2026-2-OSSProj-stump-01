@@ -145,8 +145,9 @@ function JoinOrCreate({ onDone }: { onDone: (orgId: number) => void }) {
         <span className="tc-field__help">단체 관리자에게 받은 코드를 넣어 주세요. 대소문자는 가리지 않아요.</span>
       </form>
 
+      <p className="caption org-create__lead">단체 관리자라면</p>
       <details className="org-create">
-        <summary className="tc-link tc-link--muted">단체 관리자라면: 단체 만들기</summary>
+        <summary className="org-create__button">단체 만들기</summary>
         <form className="tc-field" onSubmit={create}>
           <label className="tc-field__label" htmlFor="org-name">
             단체 이름

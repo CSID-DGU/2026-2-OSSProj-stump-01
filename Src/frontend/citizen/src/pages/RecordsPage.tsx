@@ -49,22 +49,22 @@ export default function RecordsPage() {
         </p>
       )}
 
-      <div className="tc-rows">
-        <Link className="tc-row records-link" to="/reports/new">
+      <nav className="menu" aria-label="기록 메뉴">
+        <Link className="menu__item" to="/reports/new">
           <span className="label-lg">월간 보고서 쓰기</span>
           <span className={openDays > 0 ? 'tc-row__value' : 'tc-row__value hours-help'}>{openDays > 0 ? `아직 안 낸 날 ${openDays}일` : '낼 기록 없음'}</span>
         </Link>
-        <Link className="tc-row records-link" to="/seasons">
+        <Link className="menu__item" to="/seasons">
           <span className="label-lg">사계절 사진</span>
           <span className="tc-row__value">보기</span>
         </Link>
-        <Link className="tc-row records-link" to="/volunteer-hours">
+        <Link className="menu__item" to="/volunteer-hours">
           <span className="label-lg">내 봉사시간</span>
           <span className="tc-row__value">
             {formatMinutes(approvedMinutes)} 인정{waiting > 0 ? ` · 검토 대기 ${waiting}건` : ''}
           </span>
         </Link>
-      </div>
+      </nav>
 
       {records && (
         <section className="hours-section" aria-labelledby="this-month">

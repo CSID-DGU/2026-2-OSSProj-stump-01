@@ -182,3 +182,25 @@
   display: block;
   text-align: left;
 }
+
+/* 단체 만들기: 누르면 아래에 이름 칸이 열리는 버튼 */
+.org-create__lead {
+  color: var(--muted);
+  margin-bottom: calc(var(--space-3) * -1);
+}
+
+.org-create summary.org-create__button {
+  justify-content: center;
+  min-height: var(--button-height);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 500;
+  list-style: none;
+}
+
+.org-create summary.org-create__button::-webkit-details-marker {
+  display: none;
+}

@@ -191,7 +191,7 @@ export default function MapPage() {
 
       {selected ? (
         <div className="tc-rows">
-          <Link className="tc-tree tc-row" to={`/trees/${selected.id}`}>
+          <Link className="menu__item map-page__tree" to={`/trees/${selected.id}`}>
             <span className="tc-tree__name">
               {selected.name}
             </span>
@@ -240,12 +240,9 @@ export default function MapPage() {
 
       {/* #40 담은 나무가 있으면 신청서로 가는 줄 */}
       {cart.length > 0 && (
-        <div className="tc-rows">
-          <Link className="tc-row map-page__cart" to="/apply">
-            <span className="label-lg">돌보미 신청서 쓰기</span>
-            <span className="tc-row__value">{cart.length}그루 담음</span>
-          </Link>
-        </div>
+        <Link className="tc-btn tc-btn--primary map-page__cart" to="/apply">
+          돌보미 신청서 쓰기 ({cart.length}그루 담음)
+        </Link>
       )}
     </div>
   )
