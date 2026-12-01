@@ -62,6 +62,11 @@ describe('endExpiredApplications', () => {
         motivation: '한 해 더 돌보고 싶어요',
         activityPlan: '주 2회 물 주기',
         agreed: true,
+        realName: '김돌봄',
+        birthDate: '1990-05-01',
+        phone: '010-1234-5678',
+        postalCode: '04620',
+        address: '서울특별시 중구 필동로1길 30',
       });
 
     expect((await apply()).status).toBe(409); // 승인 상태로 남아 있으면 막힌다

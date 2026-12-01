@@ -17,11 +17,16 @@ import {
 import { api, ApiError, type MyApplication } from '../lib/api'
 import { formatLongDate, periodEndOf, todayKey } from '../lib/date'
 import { clearCart, removeFromCart, useApplyCart } from '../store/applyCart'
-import { useAuth } from '../store/authStore'
+import { updateSignedInUser, useAuth } from '../store/authStore'
 import './ApplyPages.css'
 
 // 서버 오류의 칸 이름 → 화면 칸 이름
 const FIELD_LABEL: Record<string, string> = {
+  realName: '이름',
+  birthDate: '생년월일',
+  phone: '휴대폰 번호',
+  postalCode: '우편번호',
+  address: '주소',
   treeIds: '돌볼 나무',
   periodStart: '시작일',
   organizationName: '단체명',
@@ -34,17 +39,27 @@ const FIELD_LABEL: Record<string, string> = {
   agreed: '안내 사항 동의',
 }
 
+const PERSON_NAME_MAX = 50
+const ADDRESS_MAX = 200
+const PHONE_MAX_DIGITS = 11
+const POSTAL_RE = /^\d{5}$/
+const PHONE_RE = /^01\d{8,9}$/
+
 // 돌보미 신청서 (#40)
 // 지도에서 담은 나무로 구청 「나무돌보미 신청서」 양식을 채워 낸다. 나무마다 신청서가 하나씩 생기고 구청이 그루마다 심사한다.
-// 신청인 성명·연락처·주소는 다시 쓰지 않는다. 본인인증한 내 정보를 보여 주기만 하고, 서버가 그 정보를 신청서에 넣는다.
-// 바뀐 주소는 내 정보에서 고치고, 휴대폰 번호는 본인인증을 다시 해서 바꾼다. 참여 유형·인원·사유 등 이번 참여에 대한 것만 받는다.
+// 신청인의 이름·생년월일·휴대폰·주소를 여기서 받는다. 한 번 낸 값은 내 정보에 남아 다음 신청 때 채워진다.
 export default function ApplyPage() {
   const cart = useApplyCart()
   const today = todayKey()
   const auth = useAuth()
   const user = auth.status === 'signed-in' ? auth.user : null
   const profile = user?.profile
-  const profileReady = !!user?.identityVerified && !!profile?.address && !!profile?.postalCode
+
+  const [realName, setRealName] = useState(profile?.realName ?? '')
+  const [birthDate, setBirthDate] = useState(profile?.birthDate ?? '')
+  const [phone, setPhone] = useState((profile?.phone ?? '').replace(/\D/g, ''))
+  const [postalCode, setPostalCode] = useState(profile?.postalCode ?? '')
+  const [address, setAddress] = useState(profile?.address ?? '')
 
   const [type, setType] = useState<ParticipationType[]>(['individual'])
   const [periodStart, setPeriodStart] = useState(today)
@@ -67,7 +82,11 @@ export default function ApplyPage() {
   const missing: string[] = []
   if (cart.length === 0) missing.push('돌볼 나무')
   if (!periodStart || periodStart < today) missing.push('시작일')
-  if (!profileReady) missing.push(user?.identityVerified ? '내 정보의 주소' : '본인인증')
+  if (!realName.trim()) missing.push('이름')
+  if (!birthDate) missing.push('생년월일')
+  if (!PHONE_RE.test(phone)) missing.push('휴대폰 번호')
+  if (!POSTAL_RE.test(postalCode.trim())) missing.push('우편번호')
+  if (!address.trim()) missing.push('주소')
   if (isGroup && !organizationName.trim()) missing.push('단체명')
   if (isGroup && !contactPerson.trim()) missing.push('담당자')
   if (!Number.isInteger(count) || count < 1 || count > HEADCOUNT_MAX) missing.push('인원')
@@ -84,6 +103,11 @@ export default function ApplyPage() {
       const res = await api.apply({
         treeIds: cart.map((t) => t.id),
         periodStart,
+        realName: realName.trim(),
+        birthDate,
+        phone,
+        postalCode: postalCode.trim(),
+        address: address.trim(),
         organizationName: isGroup ? organizationName.trim() : null,
         contactPerson: isGroup ? contactPerson.trim() : null,
         headcount: count,
@@ -94,6 +118,7 @@ export default function ApplyPage() {
         agreed: true,
       })
       clearCart()
+      api.me().then(updateSignedInUser, () => {}) // 방금 적은 정보를 내 정보에도 보인다
       setDone(res.applications)
       window.scrollTo(0, 0)
     } catch (err) {
@@ -195,33 +220,46 @@ export default function ApplyPage() {
           </div>
         </Section>
 
-        {/* 3. 신청인: 본인인증한 내 정보를 그대로 쓴다 */}
-        <Section title="신청인" note="본인인증한 내 정보로 신청해요. 심사와 연락에만 쓰이고 관리청 담당자만 볼 수 있어요.">
-          {!user?.identityVerified ? (
-            <p className="body apply-error" role="alert">
-              본인인증을 한 계정만 신청할 수 있어요. <Link className="tc-link" to="/me/profile">내 정보에서 본인인증하기</Link>
-            </p>
-          ) : (
-            <>
-              <ul className="tc-rows apply-list">
-                <li className="tc-row">
-                  <span>{isGroup ? '신청한 사람' : '신청인 성명'}</span>
-                  <span className="tc-row__value">{profile?.realName}</span>
-                </li>
-                <li className="tc-row">
-                  <span>연락처</span>
-                  <span className="tc-row__value">{profile?.phone}</span>
-                </li>
-                <li className="tc-row">
-                  <span>주소</span>
-                  <span className="tc-row__value">{profile?.address ? `(${profile.postalCode}) ${profile.address}` : '아직 없어요'}</span>
-                </li>
-              </ul>
-              <Link className="tc-link apply-more" to="/me/profile">
-                {profile?.address ? '주소가 바뀌었나요? 내 정보에서 고치기' : '내 정보에서 주소 적기'}
-              </Link>
-            </>
-          )}
+        {/* 3. 신청인: 여기서 받는다 */}
+        <Section title="신청인" note="심사와 연락, 봉사시간 기록에만 쓰이고 관리청 담당자만 볼 수 있어요. 주민등록번호는 받지 않아요.">
+          <TextInput id="apply-name" label={isGroup ? '신청한 사람 이름' : '이름'} value={realName} onChange={setRealName} max={PERSON_NAME_MAX} autoComplete="name" />
+          <div className="tc-field">
+            <label className="tc-field__label" htmlFor="apply-birth">
+              생년월일
+            </label>
+            <input
+              id="apply-birth"
+              className={birthDate ? 'tc-field__input is-filled' : 'tc-field__input'}
+              type="date"
+              autoComplete="bday"
+              max={today}
+              value={birthDate}
+              onChange={(e) => setBirthDate(e.target.value)}
+            />
+            <span className="tc-field__help">만 14세 이상만 신청할 수 있어요.</span>
+          </div>
+          <TextInput
+            id="apply-phone"
+            label="휴대폰 번호"
+            value={phone}
+            onChange={(v) => setPhone(v.replace(/\D/g, '').slice(0, PHONE_MAX_DIGITS))}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            help="- 없이 숫자만 써 주세요."
+            problem={phone && !PHONE_RE.test(phone) ? '휴대폰 번호를 끝까지 써 주세요. 예: 01012345678' : undefined}
+          />
+          <TextInput
+            id="apply-postal"
+            label="우편번호"
+            value={postalCode}
+            onChange={setPostalCode}
+            max={5}
+            inputMode="numeric"
+            autoComplete="postal-code"
+            problem={postalCode && !POSTAL_RE.test(postalCode.trim()) ? '숫자 5자리로 써 주세요.' : undefined}
+          />
+          <TextInput id="apply-address" label="주소" value={address} onChange={setAddress} max={ADDRESS_MAX} autoComplete="street-address" />
           <ChoiceGroup
             label="참여 유형"
             options={PARTICIPATION_TYPES.map((t) => t.code)}
@@ -351,8 +389,7 @@ function TextArea({ id, label, value, onChange, max, placeholder }: { id: string
 function applyErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 409) return '이미 심사 대기 중이거나 승인된 나무가 섞여 있어요. 그 나무를 빼고 다시 내 주세요. (내 신청 현황에서 확인할 수 있어요)'
-    if (err.code === 'IDENTITY_REQUIRED') return '본인인증을 한 계정만 신청할 수 있어요. 내 정보에서 본인인증을 해 주세요.'
-    if (err.code === 'PROFILE_INCOMPLETE') return '내 정보에 주소를 먼저 적어 주세요.'
+    if (err.code === 'UNDER_AGE') return '만 14세 이상만 신청할 수 있어요.'
     if (err.status === 403) return '시민 계정만 신청할 수 있어요.'
     if (err.status === 400 && err.issues.length > 0) {
       const fields = [...new Set(err.issues.map((i) => FIELD_LABEL[String(i.path[0])] ?? String(i.path[0])))]

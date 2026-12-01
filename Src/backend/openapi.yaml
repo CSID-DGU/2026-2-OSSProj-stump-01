@@ -560,15 +560,90 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /auth/email:
+    get:
+      tags: [시민]
+      summary: 가입에 이메일 인증이 필요한지
+      description: 서버에 메일 계정(SMTP_USER·SMTP_PASSWORD)이 설정돼 있으면 required 가 true 다.
+      responses:
+        '200':
+          description: 필요 여부
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  required: { type: boolean }
+
+  /auth/email/code:
+    post:
+      tags: [시민]
+      summary: 가입할 이메일로 인증번호 보내기
+      description: 6자리 번호를 메일로 보낸다. 10분 동안 쓸 수 있다. 같은 주소는 60초 뒤에 다시 받고, 서버 전체로 한 시간에 50통까지다. 이메일 인증이 꺼진 서버에서는 404다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, example: kth@example.com }
+      responses:
+        '204': { description: 보냄 }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429':
+          description: 너무 자주 요청함(TOO_MANY_REQUESTS)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: 메일을 보내지 못함(MAIL_UNAVAILABLE)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /auth/email/verify:
+    post:
+      tags: [시민]
+      summary: 이메일 인증번호 확인
+      description: 맞으면 30분 동안 가입에 쓸 수 있는 emailToken 을 준다. 번호는 5번까지 입력할 수 있고 한 번 맞으면 다시 쓸 수 없다.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^\d{6}$', example: '123456' }
+      responses:
+        '200':
+          description: 확인됨
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  emailToken: { type: string }
+        '400':
+          description: 번호가 틀림(CODE_MISMATCH), 만료됐거나 너무 많이 틀림(CODE_EXPIRED)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /auth/signup:
     post:
       tags: [시민]
-      summary: 회원가입 (본인인증)
+      summary: 회원가입
       description: |
-        본인인증을 거친 시민 계정을 만들고 토큰을 발급한다. 봉사시간이 실제 사람에게 연결되도록 가입 때 본인인증을 한다.
-        - 본인인증 결과(이름·생년월일·휴대폰)는 프로필에 저장되고, 본인인증을 다시 해야만 바뀐다(`POST /auth/me/identity`). 주민등록번호는 받지 않는다.
-        - 같은 사람(본인인증 연계정보 CI)은 계정을 하나만 만든다(409 IDENTITY_IN_USE). DB에는 CI 해시만 저장한다.
-        - 만 14세 미만은 가입할 수 없다(403 UNDER_AGE, 법정대리인 동의 필요).
+        이메일·비밀번호·활동 이름으로 시민 계정을 만들고 토큰을 발급한다. 이름·생년월일·휴대폰·주소는 돌보미 신청 때 받는다(`POST /applications`).
+        - 이메일 인증이 켜진 서버에서는 `emailToken`이 필요하다(`POST /auth/email/verify`).
+        - 만 14세 이상이라는 확인(`over14`)이 필요하다(개인정보보호법 제22조의2).
         - 구청 담당자 계정은 운영자가 관리청과 함께 DB에서 만든다.
       requestBody:
         required: true
@@ -576,14 +651,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, password, nickname, identityToken, postalCode, address]
+              required: [email, password, nickname, over14]
               properties:
                 email: { type: string, format: email, example: kth@example.com }
                 password: { type: string, minLength: 8, maxLength: 72, example: password123 }
                 nickname: { type: string, maxLength: 20, description: 활동 이름. 이야기·응답에 보인다, example: 태형 }
-                identityToken: { type: string, description: 본인인증이 끝나면 인증 업체가 주는 거래 번호. 개발용은 POST /auth/identity/mock }
-                postalCode: { type: string, pattern: '^\d{5}$', example: '04620' }
-                address: { type: string, maxLength: 200, example: 서울특별시 중구 필동로1길 30 }
+                over14: { type: boolean, const: true, description: 만 14세 이상 확인 }
+                emailToken: { type: string, description: 이메일 인증이 켜진 서버에서 필수. POST /auth/email/verify 가 준다 }
       responses:
         '201':
           description: 가입 완료
@@ -591,51 +665,15 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthResponse' }
         '400':
-          description: 요청 값이 올바르지 않음, 또는 본인인증 정보가 위조·만료됨(IDENTITY_INVALID)
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
-        '403':
-          description: 만 14세 미만(UNDER_AGE)
+          description: 요청 값이 올바르지 않음, 또는 이메일 인증이 없음(EMAIL_NOT_VERIFIED)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: 이미 가입된 이메일, 또는 같은 사람이 이미 가입함(IDENTITY_IN_USE)
+          description: 이미 가입된 이메일(대소문자는 가리지 않음)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-
-  /auth/identity/mock:
-    post:
-      tags: [시민]
-      summary: 개발용 가짜 본인인증 "인증 창"
-      description: |
-        실제 휴대폰 본인인증은 인증 업체(NICE·KCB·다날 등)와 사업자 계약이 있어야 해서, 개발·시연에서는 이 경로가 인증 창 역할을 한다.
-        입력한 이름·생년월일·휴대폰으로 10분 동안 쓸 수 있는 거래 번호(identityToken)를 준다. 같은 이름·생년월일이면 같은 사람(CI)으로 본다.
-        `IDENTITY_PROVIDER`에 실제 업체를 연결하면 이 경로는 404다.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [name, birthDate, phone]
-              properties:
-                name: { type: string, maxLength: 50, example: 김태형 }
-                birthDate: { type: string, format: date, example: '2003-05-01' }
-                phone: { type: string, example: 010-1234-5678 }
-      responses:
-        '200':
-          description: 거래 번호
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  identityToken: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
 
   /auth/login:
     post:
@@ -674,8 +712,8 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
     patch:
       tags: [시민]
-      summary: 내 정보 고치기 (별명, 주소)
-      description: 별명과 주소(우편번호와 같이)만 고친다. 이름·생년월일·휴대폰은 보내도 무시하고, 본인인증을 다시 해야 바뀐다.
+      summary: 내 정보 고치기 (별명, 휴대폰, 주소)
+      description: 별명, 휴대폰, 주소(우편번호와 같이)를 고친다. 이름·생년월일은 보내도 무시하고, 돌보미 신청 때 적는다.
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -685,6 +723,7 @@ paths:
               type: object
               properties:
                 nickname: { type: string, maxLength: 20 }
+                phone: { type: string, example: 010-1234-5678 }
                 postalCode: { type: string, pattern: '^\d{5}$' }
                 address: { type: string, maxLength: 200 }
       responses:
@@ -695,34 +734,6 @@ paths:
               schema: { $ref: '#/components/schemas/User' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-
-  /auth/me/identity:
-    post:
-      tags: [시민]
-      summary: 본인인증 다시 하기 (휴대폰 번호 변경)
-      description: |
-        본인인증을 다시 해서 이름·생년월일·휴대폰을 새 인증 결과로 바꾼다. 가입 때와 같은 사람이어야 한다(다르면 403 IDENTITY_MISMATCH, 계정은 본인만 쓴다).
-        본인인증 기능 전에 만든 계정은 여기서 처음 본인인증을 한다(만 14세 미만 403, 이미 다른 계정이 쓴 사람 409).
-      security: [{ bearerAuth: [] }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [identityToken]
-              properties:
-                identityToken: { type: string }
-      responses:
-        '200':
-          description: 고친 사용자
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/User' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '409': { $ref: '#/components/responses/Conflict' }
 
   /trees:
     get:
@@ -810,9 +821,9 @@ paths:
         - 시작일은 오늘(한국 시간)이거나 그 뒤. 종료일은 양식대로 1년 기본이라 서버가 시작일 + 1년 전날로 정한다
         - 한 번에 10그루까지 (임시값). 기업·단체(개인/가족이 아닌 유형)는 단체명과 담당자가 필수
         - 반려·종료된 나무는 다시 신청할 수 있다
-        - 신청인 성명·연락처·우편번호·주소는 받지 않고 본인인증한 프로필(`GET /auth/me`)에서 신청서로 복사한다(보내도 무시).
-          개인 신청의 신청인은 본인인증한 이름, 기업·단체 신청은 organizationName이다.
-        - 본인인증 전 계정은 403 IDENTITY_REQUIRED, 프로필에 주소가 없으면 400 PROFILE_INCOMPLETE
+        - 신청인의 이름·생년월일·휴대폰·주소를 받아 신청서에 담고, 같은 트랜잭션에서 프로필(`GET /auth/me`)에도 저장한다.
+          개인 신청의 신청인은 적은 이름, 기업·단체 신청은 organizationName이다.
+        - 만 14세 미만은 403 UNDER_AGE
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -820,8 +831,13 @@ paths:
           application/json:
             schema:
               type: object
-              required: [treeIds, periodStart, headcount, participationType, motivation, activityPlan, agreed]
+              required: [treeIds, periodStart, realName, birthDate, phone, postalCode, address, headcount, participationType, motivation, activityPlan, agreed]
               properties:
+                realName: { type: string, maxLength: 50, description: 신청하는 사람의 이름 }
+                birthDate: { type: string, format: date, description: 생년월일 (만 14세 이상) }
+                phone: { type: string, example: 010-1234-5678 }
+                postalCode: { type: string, pattern: '^\d{5}$', example: '04620' }
+                address: { type: string, maxLength: 200 }
                 treeIds: { type: array, items: { type: integer }, minItems: 1, maxItems: 10, uniqueItems: true, description: 돌볼 나무 id }
                 periodStart: { type: string, format: date, example: '2026-12-01', description: 활동 시작일 }
                 organizationName: { type: [string, 'null'], maxLength: 100, description: 기업·단체명 (개인/가족이 아니면 필수). 개인 신청이면 무시 }
@@ -849,7 +865,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: 시민 계정이 아님(구청 담당자는 신청할 수 없다), 또는 본인인증 전 계정(IDENTITY_REQUIRED)
+          description: 시민 계정이 아님(구청 담당자는 신청할 수 없다), 또는 만 14세 미만(UNDER_AGE)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1882,10 +1898,9 @@ components:
         role: { type: string, enum: [citizen, officer] }
         agency: { type: [string, 'null'], description: 구청 담당자의 소속 관리청 }
         educationCompleted: { type: boolean, description: 돌보미 교육 이수 여부 }
-        identityVerified: { type: boolean, description: 본인인증을 했는지. 돌보미 신청은 본인인증한 시민만 한다 }
         profile:
           type: object
-          description: 본인만 본다. 이름·생년월일·휴대폰은 본인인증 결과(다시 인증해야 바뀜), 우편번호·주소는 본인이 고친다
+          description: 본인만 본다. 돌보미 신청 때 적은 값이다. 휴대폰·우편번호·주소는 내 정보에서도 고친다
           properties:
             realName: { type: [string, 'null'] }
             birthDate: { type: [string, 'null'], format: date }

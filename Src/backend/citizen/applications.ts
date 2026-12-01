@@ -5,8 +5,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../common/auth.js';
-import { getPool } from '../common/db.js';
+import { getPool, withTransaction } from '../common/db.js';
 import { HttpError } from '../common/errors.js';
+import { ageOn, MIN_AGE, normalizePhone, PHONE_PATTERN, seoulToday } from '../common/person.js';
 import { treeNameSql } from '../common/tree-name.js';
 
 // ── 기준값 ──
@@ -16,16 +17,12 @@ const MAX_HEADCOUNT = 1000; // 신청 인원 상한 (임시값)
 const NAME_MAX_LENGTH = 100;
 const MOTIVATION_MAX_LENGTH = 500;
 const LONG_TEXT_MAX_LENGTH = 2000; // 활동계획·단체 소개
-const TIME_ZONE = 'Asia/Seoul'; // "오늘"은 한국 시간 달력 기준
+const PERSON_NAME_MAX_LENGTH = 50;
+const ADDRESS_MAX_LENGTH = 200;
 
 // 양식의 참여유형: 개인/가족, 기업, 시민단체, 종교단체, 마을공동체, 기타
 const PARTICIPATION_TYPES = ['individual', 'company', 'civic_group', 'religious_group', 'village_community', 'other'] as const;
 type ParticipationType = (typeof PARTICIPATION_TYPES)[number];
-
-/** 오늘 날짜(한국 시간) 'YYYY-MM-DD' */
-function seoulToday(): string {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: TIME_ZONE });
-}
 
 /** 활동 종료일: 시작일부터 PERIOD_YEARS년 뒤의 전날. 예 2030-03-01 → 2031-02-28 */
 function periodEndOf(start: string): string {
@@ -54,8 +51,13 @@ const applicationBody = z
       .max(MAX_TREES_PER_APPLICATION)
       .refine((ids) => new Set(ids).size === ids.length, '같은 나무를 두 번 넣을 수 없다.'),
     periodStart: z.iso.date(), // 'YYYY-MM-DD' 라 문자열 비교가 곧 날짜 비교다
-    // 신청인 성명·연락처·주소는 받지 않고 본인인증한 프로필에서 가져온다(아래 POST /).
-    // 보내도 무시한다(zod가 모르는 칸을 버림). 기업·단체로 신청할 때만 단체명을 받는다.
+    // 신청하는 사람의 정보. 신청서에 담고 프로필에도 남긴다(아래 POST /)
+    realName: requiredText(PERSON_NAME_MAX_LENGTH),
+    birthDate: z.iso.date(),
+    phone: z.string().trim().regex(PHONE_PATTERN, '휴대폰 번호 형식이어야 한다.').transform(normalizePhone),
+    postalCode: z.string().regex(/^\d{5}$/, '우편번호는 5자리 숫자다.'),
+    address: requiredText(ADDRESS_MAX_LENGTH),
+    // 기업·단체로 신청할 때만 단체명을 받는다
     organizationName: optionalText(NAME_MAX_LENGTH), // 기업·단체명 → 신청서의 신청인(applicant_name)
     contactPerson: optionalText(NAME_MAX_LENGTH), // 기업·단체의 담당부서·담당자
     headcount: z.number().int().min(1).max(MAX_HEADCOUNT),
@@ -199,49 +201,50 @@ applicationsRouter.post('/', async (req, res) => {
   if (role !== 'citizen') throw new HttpError(403, 'FORBIDDEN', '시민 계정만 돌보미를 신청할 수 있다.');
   const b = applicationBody.parse(req.body);
 
-  const pool = getPool();
-  // 신청인 정보는 본인인증한 프로필에서 가져와 신청서에 그대로 복사한다(나중에 프로필을 고쳐도 낸 신청서는 그대로)
-  const { rows: me } = await pool.query<{
-    real_name: string | null;
-    phone: string | null;
-    postal_code: string | null;
-    address: string | null;
-    identity_verified_at: Date | null;
-  }>('SELECT real_name, phone, postal_code, address, identity_verified_at FROM users WHERE id = $1', [userId]);
-  const profile = me[0]!;
-  if (profile.identity_verified_at === null) {
-    throw new HttpError(403, 'IDENTITY_REQUIRED', '본인인증한 계정만 돌보미를 신청할 수 있다. 내 정보에서 본인인증을 한다.');
+  if (ageOn(b.birthDate, seoulToday()) < MIN_AGE) {
+    throw new HttpError(403, 'UNDER_AGE', `만 ${MIN_AGE}세 이상만 신청할 수 있다.`);
   }
-  if (!profile.address || !profile.postal_code) {
-    throw new HttpError(400, 'PROFILE_INCOMPLETE', '내 정보에 주소를 먼저 적는다.');
-  }
-  const applicantName = b.participationType === 'individual' ? profile.real_name : b.organizationName;
+  const applicantName = b.participationType === 'individual' ? b.realName : b.organizationName;
 
-  // unnest: 나무 id 배열을 행으로 펼쳐 그루마다 한 행씩 넣는다
-  const { rows: inserted } = await pool.query<{ id: number }>(
-    `INSERT INTO caregiver_applications
-       (user_id, tree_id, period_start, period_end, applicant_name, contact_person, headcount, postal_code,
-        address, phone, participation_type, motivation, activity_plan, organization_intro, agreed_at)
-     SELECT $1, tree_id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now()
-     FROM unnest($2::bigint[]) AS tree_id
-     RETURNING id`,
-    [
+  const pool = getPool();
+  // 신청서 저장과 프로필 갱신을 함께 한다. 신청이 막히면 프로필도 바뀌지 않는다
+  const inserted = await withTransaction(async (db) => {
+    // unnest: 나무 id 배열을 행으로 펼쳐 그루마다 한 행씩 넣는다
+    const { rows } = await db.query<{ id: number }>(
+      `INSERT INTO caregiver_applications
+         (user_id, tree_id, period_start, period_end, applicant_name, contact_person, headcount, postal_code,
+          address, phone, participation_type, motivation, activity_plan, organization_intro, agreed_at)
+       SELECT $1, tree_id, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now()
+       FROM unnest($2::bigint[]) AS tree_id
+       RETURNING id`,
+      [
+        userId,
+        b.treeIds,
+        b.periodStart,
+        periodEndOf(b.periodStart),
+        applicantName,
+        b.participationType === 'individual' ? null : b.contactPerson,
+        b.headcount,
+        b.postalCode,
+        b.address,
+        b.phone,
+        b.participationType,
+        b.motivation,
+        b.activityPlan,
+        b.organizationIntro,
+      ],
+    );
+    // 이름은 구청 화면(심사·보고서·봉사시간)이 users 에서 읽는다
+    await db.query('UPDATE users SET real_name = $2, birth_date = $3, phone = $4, postal_code = $5, address = $6 WHERE id = $1', [
       userId,
-      b.treeIds,
-      b.periodStart,
-      periodEndOf(b.periodStart),
-      applicantName,
-      b.participationType === 'individual' ? null : b.contactPerson,
-      b.headcount,
-      profile.postal_code,
-      profile.address,
-      profile.phone,
-      b.participationType,
-      b.motivation,
-      b.activityPlan,
-      b.organizationIntro,
-    ],
-  );
+      b.realName,
+      b.birthDate,
+      b.phone,
+      b.postalCode,
+      b.address,
+    ]);
+    return rows;
+  });
   const { rows } = await pool.query<MyApplicationRow>(`${SELECT_MY_APPLICATION} AND a.id = ANY($2::bigint[]) ORDER BY a.id`, [
     userId,
     inserted.map((r) => r.id),

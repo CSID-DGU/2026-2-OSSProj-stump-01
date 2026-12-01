@@ -229,11 +229,10 @@ export type User = {
   role: 'citizen' | 'officer' // 시민 / 구청 담당자
   agency: string | null // 구청 담당자의 소속 관리청
   educationCompleted: boolean // 돌보미 교육 이수 여부
-  identityVerified: boolean // 본인인증 했는지. 돌보미 신청은 본인인증한 시민만
   profile: Profile
 }
 
-// 본인만 보는 내 정보. 이름·생년월일·휴대폰은 본인인증 결과(다시 인증해야 바뀜), 우편번호·주소는 본인이 고친다
+// 본인만 보는 내 정보. 돌보미 신청 때 적은 값이다. 휴대폰·우편번호·주소는 내 정보에서도 고친다
 export type Profile = {
   realName: string | null
   birthDate: string | null // YYYY-MM-DD
@@ -242,16 +241,12 @@ export type Profile = {
   address: string | null
 }
 
-// 본인인증 창에 넣는 값 (지금은 개발용 가짜 인증, 실서비스는 휴대폰 본인인증 창)
-export type IdentityInput = { name: string; birthDate: string; phone: string }
-
 export type SignupInput = {
   email: string
+  emailToken?: string // 이메일 인증이 켜진 서버에서만
   password: string
   nickname: string
-  identityToken: string // 본인인증이 끝나면 받는 거래 번호
-  postalCode: string
-  address: string
+  over14: true // 만 14세 이상 확인
 }
 
 export type AuthResponse = {
@@ -325,7 +320,12 @@ export type OfficialRanking = {
 export type NewApplication = {
   treeIds: number[]
   periodStart: string // YYYY-MM-DD, 오늘이거나 그 뒤
-  // 신청인 성명·연락처·주소는 서버가 본인인증한 프로필에서 가져온다(보내지 않음)
+  // 신청하는 사람의 정보. 신청서에 담기고 내 정보에도 남는다
+  realName: string
+  birthDate: string // YYYY-MM-DD, 만 14세 이상
+  phone: string
+  postalCode: string
+  address: string
   organizationName: string | null // 기업·단체명. 개인·가족이 아니면 필수
   contactPerson: string | null // 개인·가족이 아니면 필수
   headcount: number
@@ -545,17 +545,16 @@ export const api = {
   // 내 월간 보고서 (최신순)
   myReports: () => get<{ reports: MyMonthlyReport[] }>('/monthly-reports/me'),
 
-  // 개발용 가짜 본인인증 "인증 창". 10분 동안 쓸 수 있는 거래 번호를 준다 (실서비스는 휴대폰 본인인증 창)
-  mockIdentity: (input: IdentityInput) => post<{ identityToken: string }>('/auth/identity/mock', input),
+  // 가입 전 이메일 인증. required 가 false 면 서버에 메일 계정이 없어 쓰지 않는다
+  emailRequirement: () => get<{ required: boolean }>('/auth/email'),
+  sendEmailCode: (email: string) => post<unknown>('/auth/email/code', { email }),
+  verifyEmailCode: (email: string, code: string) => post<{ emailToken: string }>('/auth/email/verify', { email, code }),
 
-  // 회원가입 (시민 계정만). 본인인증 거래 번호와 주소를 함께 낸다. 만 14세 미만 403, 같은 사람 두 번째 계정 409
+  // 회원가입 (시민 계정만). 이메일·비밀번호·활동 이름. 이미 있는 이메일 409
   signup: (input: SignupInput) => post<AuthResponse>('/auth/signup', input),
 
-  // 내 정보 고치기: 별명, 주소(우편번호와 같이)
-  updateMe: (input: { nickname?: string; postalCode?: string; address?: string }) => request<User>('PATCH', '/auth/me', input),
-
-  // 본인인증 다시 하기 (휴대폰 번호가 바뀌었을 때, 또는 본인인증 기능 전에 만든 계정). 가입한 사람과 달라지면 403
-  reverifyIdentity: (identityToken: string) => post<User>('/auth/me/identity', { identityToken }),
+  // 내 정보 고치기: 별명, 휴대폰, 주소(우편번호와 같이)
+  updateMe: (input: { nickname?: string; phone?: string; postalCode?: string; address?: string }) => request<User>('PATCH', '/auth/me', input),
 
   // 로그인 (시민·구청 담당자 공통)
   login: (input: { email: string; password: string }) => post<AuthResponse>('/auth/login', input),

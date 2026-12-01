@@ -58,6 +58,15 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 UPDATE users SET role = 'officer', agency = '중구' WHERE email = '담당자 이메일';
 ```
 
+## 가입 이메일 인증 켜기 (선택)
+
+1. 서비스용 Gmail 계정을 만들고 2단계 인증을 켠 뒤 "앱 비밀번호"를 만든다. 개인 계정은 쓰지 않는다.
+2. 서버 `.env`의 `SMTP_USER`(메일 주소), `SMTP_PASSWORD`(앱 비밀번호 16자리, 띄어쓰기 없이)를 채운다.
+3. `docker compose up -d`
+4. `https://<CITIZEN_SITE>/api/auth/email` → `{"required":true}`
+
+두 값을 지우고 `docker compose up -d`하면 다시 꺼진다. 메일이 가지 않으면 새 가입이 막히므로 평가 직전에는 실제 가입을 한 번 해 본다.
+
 ## 재배포·백업·삭제
 
 - 코드가 바뀌면: `sh deploy.sh`
@@ -66,5 +75,5 @@ UPDATE users SET role = 'officer', agency = '중구' WHERE email = '담당자 �
 
 ## 알아 둘 것
 
-- 본인인증은 임시(가짜) 인증이라 누구나 아무 이름으로 가입할 수 있다. 실제 개인정보를 받지 말고, 평가가 끝나면 서버를 지운다.
+- 본인인증이 없어 이름·연락처는 본인이 적은 값이다. 메일 계정을 설정하지 않으면 아무 주소로나 가입된다. 평가용 서버에는 실제 개인정보를 받지 말고, 평가가 끝나면 서버를 지운다.
 - 가로수 자료는 공공누리 제4유형(출처표시·상업적 이용금지·변경금지)이다. 원본은 저장소에 올리지 않는다.
