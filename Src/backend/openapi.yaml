@@ -344,6 +344,88 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /admin/caregivers:
+    get:
+      tags: [구청]
+      summary: 돌보미 목록 (그 달 내 관리청)
+      description: |
+        그 달에 담당자 관리청 나무를 돌보는 시민(활동 기간이 걸친 승인·종료 신청서, 사각지대와 같은 기준).
+        실명·연락처는 개인정보라 구청 담당자만 본다. 탭: all(별명 순) / active(그 달 활동, 많이 한 순) / inactive(그 달 활동 없음, 오래 끊긴 순).
+        counts는 단체 필터를 반영한 탭별 수다.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: month, in: query, description: "YYYY-MM, 없으면 이번 달", schema: { type: string, example: 2026-11 } }
+        - { name: status, in: query, schema: { type: string, enum: [all, active, inactive], default: all } }
+        - { name: organizationId, in: query, description: 그 단체 회원만. 없는 단체는 404, schema: { type: integer } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        '200':
+          description: 돌보미 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  month: { type: string }
+                  status: { type: string }
+                  counts: { type: object, properties: { all: { type: integer }, active: { type: integer }, inactive: { type: integer } } }
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        userId: { type: integer }
+                        nickname: { type: string }
+                        realName: { type: [string, 'null'] }
+                        phone: { type: [string, 'null'] }
+                        educationCompleted: { type: boolean }
+                        organizations: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string } } } }
+                        trees: { type: array, description: 그 달 이 관리청에서 돌보는 나무, items: { type: object, properties: { id: { type: integer }, name: { type: string }, code: { type: [string, 'null'] } } } }
+                        monthActivity: { type: object, properties: { count: { type: integer }, minutes: { type: integer }, days: { type: integer } } }
+                        lastActivityDate: { type: [string, 'null'], format: date, description: 그 달 말까지의 마지막 활동일 }
+                        volunteerMinutesYear: { type: integer, description: 그 해 이 관리청에서 인정받은 봉사시간(분) }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/organizations:
+    get:
+      tags: [구청]
+      summary: 단체 목록 (그 달 내 관리청)
+      description: 그 달 담당자 관리청 나무를 돌보는 회원이 있는 단체. 활동한 회원이 많은 순.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: month, in: query, description: "YYYY-MM, 없으면 이번 달", schema: { type: string, example: 2026-11 } }
+      responses:
+        '200':
+          description: 단체 목록
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  month: { type: string }
+                  organizations:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        memberCount: { type: integer, description: 단체 전체 회원 }
+                        caregiverCount: { type: integer, description: 그중 그 달 이 관리청 돌보미 }
+                        activeCount: { type: integer, description: 그중 그 달 활동한 사람 }
+                        monthActivity: { type: object, properties: { count: { type: integer }, minutes: { type: integer }, treeCount: { type: integer } } }
+                        sections: { type: array, items: { type: string }, description: 관심 구간(길 이름) }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /admin/rental-items:
     get:
       tags: [구청]
