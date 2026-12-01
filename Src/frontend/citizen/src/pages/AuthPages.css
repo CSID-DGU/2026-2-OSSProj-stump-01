@@ -61,24 +61,12 @@
   cursor: pointer;
 }
 
-/* 본인인증 칸 (components/IdentityVerify) */
-.identity-box {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 16px;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.identity-note,
 .profile-note {
   color: var(--muted);
 }
-.identity-done {
-  font-weight: 500;
-}
-.identity-again {
+
+/* 글자만 있는 버튼 (이메일 바꾸기, 번호 다시 받기) */
+.link-button {
   align-self: flex-start;
   background: none;
   border: 0;
@@ -86,77 +74,10 @@
   cursor: pointer;
 }
 
-/* 본인인증 방법 고르기 */
-.identity-method {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  text-align: left;
-  cursor: pointer;
-}
-
-/* 회원가입: 휴대폰 폭으로 가운데에 두고 위에 3단계 표시 */
+/* 회원가입: 휴대폰 폭으로 가운데에 둔다 */
 .signup {
   width: 100%;
   max-width: calc(var(--mobile-width) + var(--space-6) * 2);
   margin: 0 auto;
   word-break: keep-all;
-}
-
-.signup__steps {
-  display: flex;
-  justify-content: space-between;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.signup__step {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.signup__step.is-current {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.signup__num {
-  width: 24px;
-  height: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.signup__step.is-current .signup__num {
-  border-color: var(--mark);
-  background: var(--mark);
-}
-
-.signup__step.is-done .signup__num {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.signup__verified {
-  padding: var(--space-3) var(--space-4);
-  border: 2px solid var(--primary);
-  border-radius: var(--radius-dot);
-  background: var(--surface);
 }
