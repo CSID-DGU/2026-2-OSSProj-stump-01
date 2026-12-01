@@ -12,7 +12,8 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file=../.env dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:demo": "tsx --env-file=../.env scripts/seed-demo.ts"
   },
   "dependencies": {
     "express": "5.3.0",

@@ -64,3 +64,20 @@ backend/
   citizen/            시민 모듈
   test/               테스트 DB 준비, 테스트 데이터 함수
 ```
+
+## 시연용 목업 데이터
+
+가로수(`backend/data/README.md`)를 적재하고 마이그레이션을 적용한 뒤 실행한다. 기상 자료가 있으면 폭염일에는 활동이 거의 없게 만든다.
+
+```bash
+cd backend
+npm run seed:demo             # 기존 목업을 지우고 새로 넣는다 (2초 안팎)
+npm run seed:demo -- --reset  # 목업만 지운다
+```
+
+- 중구 관리청에 시민 48명, 단체 3곳, 돌보미 신청(승인·종료·심사 대기·반려), 지난 1년의 활동 기록과 사진, 월간 보고서와 봉사시간, 이상 신고(확인 필요·현장 확인·조치 완료), 물품 신청, 나무 이야기와 받은 호응, 배지, 알림을 넣는다.
+- 날짜는 실행하는 날 기준이라 언제 돌려도 "지난 1년"처럼 보인다. 같은 씨앗값을 써서 다시 돌려도 같은 모양이 나온다.
+- 로그인(비밀번호 모두 `password123`): 구청 `junggu@demo.treecare.local`, 시민 `citizen01@demo.treecare.local` ~ `citizen48@demo.treecare.local`. 기존 중구 담당자 계정으로 봐도 같은 데이터가 보인다.
+- 사진 대신 직접 그린 계절 나무 그림(SVG)을 `backend/uploads/demo-*.svg`로 만든다(git에 올리지 않는 폴더).
+- 목업 계정은 이메일이 `@demo.treecare.local`이라 그것만 지운다. 실제 계정이 쓴 데이터는 건드리지 않는다. `NODE_ENV=production`이면 실행하지 않는다.
+- 스크립트: `backend/scripts/seed-demo.ts`(넣기·지우기), `backend/scripts/demo-content.ts`(이름·글·그림).

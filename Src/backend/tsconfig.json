@@ -11,6 +11,6 @@
     "rootDir": ".",
     "sourceMap": true
   },
-  "include": ["server.ts", "app.ts", "common", "district", "citizen", "test"],
+  "include": ["server.ts", "app.ts", "common", "district", "citizen", "test", "scripts"],
   "exclude": ["node_modules", "dist", "data", "db"]
 }
