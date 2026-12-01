@@ -6,6 +6,7 @@ CLAUDE.local.md
 .env
 .env.*
 !.env.example
+*.pem
 
 # ── 공공데이터 원본 (공공누리 제4유형: 저장소에 포함하지 않음) ──
 Src/backend/data/raw/
