@@ -32,10 +32,10 @@
 }
 .filterSelect {
   height: 38px;
-  padding: 0 12px;
+  padding: 0 36px 0 16px; /* 오른쪽은 화살표 자리 (global.css select) */
   border: 1px solid var(--color-border-strong);
   border-radius: 19px;
-  background: var(--color-surface);
+  background-color: var(--color-surface);
   font-size: var(--text-sm);
   color: var(--color-text);
 }
