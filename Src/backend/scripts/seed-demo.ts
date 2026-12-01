@@ -141,7 +141,7 @@ async function writeDemoFiles(): Promise<{ season: Record<Season, string[]>; rep
 
 // ── 넣기 ──
 type Citizen = { id: number; name: string; nickname: string; phone: string; address: string; educated: boolean; diligence: number; quitFrom: string | null };
-type Tree = { id: number; dong: string; road: string | null; lng: number; lat: number; species: string };
+type Tree = { id: number; district: string; dong: string; road: string | null; lng: number; lat: number; species: string };
 type Caregiving = { userId: number; treeId: number; start: string; end: string };
 
 async function seed(db: PoolClient): Promise<Record<string, number>> {
@@ -193,14 +193,15 @@ async function seed(db: PoolClient): Promise<Record<string, number>> {
   }
   add('시민', citizens.length);
 
-  // 단체: 앞 18명을 6명씩 나눠 가입시킨다(첫 사람이 관리자)
+  // 단체: 앞 18명을 6명씩 나눠 가입시킨다(첫 사람이 관리자). 관심 구간은 회원들이 돌보는 나무가 정해진 뒤 넣는다
+  const orgIds: number[] = [];
   for (const [k, org] of ORGANIZATIONS.entries()) {
     const { rows } = await db.query<{ id: number }>('INSERT INTO organizations (name, invite_code, created_at) VALUES ($1, $2, $3) RETURNING id', [org.name, org.code, daysAgo(int(300, 380))]);
     const orgId = rows[0]!.id;
     for (let j = 0; j < 6; j += 1) {
       await db.query('INSERT INTO organization_members (organization_id, user_id, role, joined_at) VALUES ($1, $2, $3, $4)', [orgId, citizens[k * 6 + j]!.id, j === 0 ? 'admin' : 'member', daysAgo(int(200, 300))]);
     }
-    await db.query('INSERT INTO organization_sections (organization_id, district, place) VALUES ($1, $2, $3)', [orgId, AGENCY, org.place]);
+    orgIds.push(orgId);
     add('단체');
   }
   const orgOf = (idx: number) => (idx < 18 ? ORGANIZATIONS[Math.floor(idx / 6)]! : null);
@@ -210,7 +211,7 @@ async function seed(db: PoolClient): Promise<Record<string, number>> {
   const perDong = Math.ceil((CARED_TREES + EXTRA_REPORT_TREES) / DONGS.length);
   for (const dong of DONGS) {
     const { rows } = await db.query<Tree>(
-      `SELECT id, dong, road_name AS road, ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat, species
+      `SELECT id, district, dong, road_name AS road, ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat, species
        FROM trees WHERE agency = $1 AND dong = $2 ORDER BY road_name NULLS LAST, id`,
       [AGENCY, dong],
     );
@@ -268,6 +269,26 @@ async function seed(db: PoolClient): Promise<Record<string, number>> {
       add(end < today ? '신청서(종료)' : '신청서(승인)');
     }
   }
+  // 단체 관심 구간: 회원들이 돌보는 나무가 가장 많은 길 2곳(단체끼리 겹치지 않게).
+  // "길"은 구간 리포트(citizen/organization-sections.ts)와 같은 기준: 노선명 → 동 → 자치구 중 있는 것, 자치구는 나무가 서 있는 곳
+  const takenPlaces = new Set<string>();
+  for (const [k, orgId] of orgIds.entries()) {
+    const memberIds = new Set(citizens.slice(k * 6, k * 6 + 6).map((c) => c.id));
+    const placeCount = new Map<string, { district: string; place: string; n: number }>();
+    for (const g of caregivings.filter((x) => memberIds.has(x.userId))) {
+      const t = trees.find((x) => x.id === g.treeId)!;
+      const place = t.road ?? t.dong ?? t.district;
+      const key = `${t.district}|${place}`;
+      placeCount.set(key, { district: t.district, place, n: (placeCount.get(key)?.n ?? 0) + 1 });
+    }
+    const top = [...placeCount.entries()].filter(([key]) => !takenPlaces.has(key)).sort((a, b) => b[1].n - a[1].n).slice(0, 2);
+    for (const [key, v] of top) {
+      takenPlaces.add(key);
+      await db.query('INSERT INTO organization_sections (organization_id, district, place) VALUES ($1, $2, $3)', [orgId, v.district, v.place]);
+      add('단체 관심 구간');
+    }
+  }
+
   // 심사 대기: 새로 온 시민 14명과 나무를 더 맡으려는 돌보미 3명. 1~26일 전에 냈다(오래 기다린 순으로 보인다)
   const hasOpen = new Set(caregivings.map((g) => `${g.userId}|${g.treeId}`));
   const takeTree = (c: Citizen, pool: Tree[]) => {

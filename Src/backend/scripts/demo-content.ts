@@ -105,10 +105,11 @@ export const RENTAL_ITEMS = [
   { name: '쓰레기봉투 20L', initial: 300, season: null },
 ] as const;
 
+// 관심 구간은 seed-demo.ts가 회원들이 실제로 돌보는 나무의 길 이름으로 정한다(지어낸 길 이름은 나무와 맞지 않는다)
 export const ORGANIZATIONS = [
-  { name: '신당동 나무마을', code: 'DEMO-SINDANG', place: '다산로 은행나무길' },
-  { name: '충무로 직장인 봉사단', code: 'DEMO-CHUNGMU', place: '퇴계로 플라타너스길' },
-  { name: '중림 청소년 숲지기', code: 'DEMO-JUNGNIM', place: '중림로 느티나무길' },
+  { name: '신당동 나무마을', code: 'DEMO-SINDANG' },
+  { name: '충무로 직장인 봉사단', code: 'DEMO-CHUNGMU' },
+  { name: '중림 청소년 숲지기', code: 'DEMO-JUNGNIM' },
 ] as const;
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
