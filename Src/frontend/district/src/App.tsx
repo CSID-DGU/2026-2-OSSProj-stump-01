@@ -9,6 +9,7 @@ import { ExportsPage } from './pages/ExportsPage';
 import { IncidentReportsPage } from './pages/IncidentReportsPage';
 import { MapPage } from './pages/MapPage';
 import { MonthlyReportsPage } from './pages/MonthlyReportsPage';
+import { ParticipantsPage } from './pages/ParticipantsPage';
 import { RentalsPage } from './pages/RentalsPage';
 
 function RequireLogin() {
@@ -31,6 +32,7 @@ export default function App() {
               <Route path="rentals" element={<RentalsPage />} />
               <Route path="incident-reports" element={<IncidentReportsPage />} />
               <Route path="exports" element={<ExportsPage />} />
+              <Route path="participants" element={<ParticipantsPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>
