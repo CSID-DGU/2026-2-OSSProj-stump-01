@@ -270,7 +270,7 @@ export default function ApplyPage() {
           {isGroup && (
             <>
               <TextInput id="apply-org" label="단체명" value={organizationName} onChange={setOrganizationName} max={NAME_MAX} autoComplete="organization" help="기업·단체로 신청하면 신청서의 신청인은 단체명이에요." />
-              <TextInput id="apply-contact" label="담당 부서와 담당자" value={contactPerson} onChange={setContactPerson} max={NAME_MAX} placeholder="예: 사회공헌팀 김양우" />
+              <TextInput id="apply-contact" label="담당 부서와 담당자" value={contactPerson} onChange={setContactPerson} max={NAME_MAX} placeholder="예: 사회공헌팀 홍길동" />
             </>
           )}
           <TextInput id="apply-headcount" label="인원" value={headcount} onChange={setHeadcount} type="number" inputMode="numeric" help={`함께 활동할 사람 수 (최대 ${HEADCOUNT_MAX}명)`} />
@@ -278,8 +278,8 @@ export default function ApplyPage() {
 
         {/* 4. 신청 내용 */}
         <Section title="신청 내용">
-          <TextArea id="apply-motivation" label="신청 사유" value={motivation} onChange={setMotivation} max={MOTIVATION_MAX} placeholder="출근길에 매일 보는 나무라서 돌보고 싶어요" />
-          <TextArea id="apply-plan" label="활동 계획" value={activityPlan} onChange={setActivityPlan} max={LONG_TEXT_MAX} placeholder="주 2회 아침에 보호틀을 정리하고 주변 쓰레기를 주워요" />
+          <TextArea id="apply-motivation" label="신청 사유" value={motivation} onChange={setMotivation} max={MOTIVATION_MAX} placeholder="예: 출근길에 매일 보는 나무라서 돌보고 싶어요" />
+          <TextArea id="apply-plan" label="활동 계획" value={activityPlan} onChange={setActivityPlan} max={LONG_TEXT_MAX} placeholder="예: 주 2회 아침에 보호틀을 정리하고 주변 쓰레기를 주워요" />
           {isGroup && (
             <TextArea id="apply-intro" label="단체 소개 (선택)" value={organizationIntro} onChange={setOrganizationIntro} max={LONG_TEXT_MAX} />
           )}
