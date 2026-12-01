@@ -83,7 +83,9 @@ export function ApplicationsPage() {
                         <div className={ui.muted}>{a.tree.roadName ?? a.tree.address ?? a.tree.dong ?? a.tree.district}</div>
                       </td>
                       <td>
-                        {formatShortDate(a.periodStart)} ~ {formatShortDate(a.periodEnd)}
+                        {/* 활동 기간은 해를 넘기므로 연도까지. 좁으면 물결표 뒤에서만 줄을 바꾼다 */}
+                        <span style={{ whiteSpace: 'nowrap' }}>{formatDate(a.periodStart)} ~</span>{' '}
+                        <span style={{ whiteSpace: 'nowrap' }}>{formatDate(a.periodEnd)}</span>
                       </td>
                       <td className={ui.num}>
                         {status === 'pending' ? `${daysSince(a.createdAt)}일` : formatShortDate(a.createdAt)}
