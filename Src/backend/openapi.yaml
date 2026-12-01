@@ -698,6 +698,40 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /auth/me/photo:
+    put:
+      tags: [시민]
+      summary: 프로필 사진 올리기·바꾸기
+      description: 한 장만 받는다(jpg·png·webp·heic, 10MB). 옛 사진 파일은 지운다. 다른 참여자에게는 보여 주지 않는다.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photos]
+              properties:
+                photos: { type: string, format: binary }
+      responses:
+        '200':
+          description: 바뀐 사용자
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { description: 사진이 없거나 두 장 이상이거나 이미지가 아님 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    delete:
+      tags: [시민]
+      summary: 프로필 사진 없애기
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: 바뀐 사용자
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /auth/me:
     get:
       tags: [시민]
@@ -1901,6 +1935,7 @@ components:
         role: { type: string, enum: [citizen, officer] }
         agency: { type: [string, 'null'], description: 구청 담당자의 소속 관리청 }
         educationCompleted: { type: boolean, description: 돌보미 교육 이수 여부 }
+        photoUrl: { type: [string, 'null'], description: '프로필 사진 주소(/uploads/…). 본인 응답에만 담는다' }
         profile:
           type: object
           description: 본인만 본다. 돌보미 신청 때 적은 값이다. 휴대폰·우편번호·주소는 내 정보에서도 고친다

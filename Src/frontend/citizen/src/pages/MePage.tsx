@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router'
 import PageTitle from '../components/PageTitle'
+import ProfilePhoto from '../components/ProfilePhoto'
 import InstallHint from '../components/InstallHint'
 import { logout, useAuth } from '../store/authStore'
 import { refreshNotifications, useNotifications } from '../store/notificationStore'
@@ -21,7 +22,10 @@ export default function MePage() {
 
   return (
     <div className="page">
-      <PageTitle title={`${user.nickname} 님`} description={user.email} />
+      <div className="me-head">
+        <PageTitle title={`${user.nickname} 님`} description={user.email} />
+        <ProfilePhoto url={user.photoUrl} />
+      </div>
 
       <nav className="menu" aria-label="내 메뉴">
         <Link className="menu__item" to="/me/profile">

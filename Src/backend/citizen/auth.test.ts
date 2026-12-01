@@ -43,6 +43,7 @@ describe('POST /auth/signup', () => {
       role: 'citizen',
       agency: null,
       educationCompleted: false,
+      photoUrl: null,
       profile: { realName: null, birthDate: null, phone: null, postalCode: null, address: null },
     });
     expect(JSON.stringify(res.body)).not.toContain('scrypt$');

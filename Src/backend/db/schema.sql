@@ -700,6 +700,7 @@ CREATE TABLE public.users (
     identity_ci_hash text,
     identity_verified_at timestamp with time zone,
     ranking_hidden boolean DEFAULT false NOT NULL,
+    profile_photo_url text,
     CONSTRAINT users_officer_has_agency CHECK (((role <> 'officer'::text) OR (agency IS NOT NULL))),
     CONSTRAINT users_role_check CHECK ((role = ANY (ARRAY['citizen'::text, 'officer'::text])))
 );
@@ -1474,4 +1475,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261126120000'),
     ('20261126190000'),
     ('20261128120000'),
-    ('20261201170000');
+    ('20261201170000'),
+    ('20261201190000');
