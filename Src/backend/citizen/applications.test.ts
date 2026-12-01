@@ -26,7 +26,7 @@ afterAll(closePool);
 
 /**
  * 정상 신청 본문(개인 신청). 바꿀 칸만 덮어쓴다. 항목은 구청 「나무돌보미 신청서(안)」 양식을 따른다.
- * 신청인 성명·연락처·주소는 본인인증한 프로필에서 가져오므로 본문에 없다.
+ * 신청인 이름·생년월일·휴대폰·주소는 신청할 때 받는다.
  */
 function body(overrides: Record<string, unknown> = {}) {
   return {
@@ -37,6 +37,11 @@ function body(overrides: Record<string, unknown> = {}) {
     motivation: '출근길에 매일 보는 나무라서요',
     activityPlan: '주 2회 나무 주변 쓰레기 줍기',
     agreed: true,
+    realName: '김돌봄',
+    birthDate: '1990-05-01',
+    phone: '01012345678',
+    postalCode: '04620',
+    address: '서울특별시 중구 필동로1길 30',
     ...overrides,
   };
 }
@@ -44,10 +49,10 @@ function body(overrides: Record<string, unknown> = {}) {
 const submit = (payload: object, token = me.token) =>
   request(api).post('/applications').set(auth(token)).send(payload);
 
-/** 이 사용자의 본인인증 프로필(신청서에 복사되는 값) */
+/** 이 사용자의 프로필(마지막 신청 때 적은 값) */
 async function profileOf(userId: number) {
-  const { rows } = await getPool().query<{ real_name: string; phone: string; postal_code: string; address: string }>(
-    'SELECT real_name, phone, postal_code, address FROM users WHERE id = $1',
+  const { rows } = await getPool().query<{ real_name: string; birth_date: string; phone: string; postal_code: string; address: string }>(
+    'SELECT real_name, birth_date, phone, postal_code, address FROM users WHERE id = $1',
     [userId],
   );
   return rows[0]!;
@@ -78,19 +83,18 @@ describe('POST /applications', () => {
   });
 
   it('양식 항목을 저장하고, 활동 기간은 시작일부터 1년(전날까지)으로 정한다', async () => {
-    const profile = await profileOf(me.id);
     const res = await submit(body({ periodStart: '2030-03-01' }));
 
     expect(res.status).toBe(201);
     expect(res.body.applications[0]).toMatchObject({
       periodStart: '2030-03-01',
       periodEnd: '2031-02-28',
-      applicantName: profile.real_name, // 개인 신청은 본인인증한 이름
+      applicantName: '김돌봄', // 개인 신청은 적은 이름
       contactPerson: null,
       headcount: 2,
-      postalCode: profile.postal_code, // 프로필에서 복사
-      address: profile.address,
-      phone: profile.phone,
+      postalCode: '04620',
+      address: '서울특별시 중구 필동로1길 30',
+      phone: '010-1234-5678',
       participationType: 'individual',
       motivation: '출근길에 매일 보는 나무라서요',
       activityPlan: '주 2회 나무 주변 쓰레기 줍기',
@@ -114,38 +118,48 @@ describe('POST /applications', () => {
       applicantName: '푸른숲 주식회사', // 단체 신청은 단체명
       contactPerson: 'ESG팀 박담당',
       organizationIntro: '사내 봉사 동아리가 있습니다',
-      phone: (await profileOf(me.id)).phone, // 연락처는 신청한 사람 프로필
+      phone: '010-1234-5678', // 연락처는 신청한 사람
     });
   });
 
-  it('신청인 성명·연락처·주소를 보내도 무시하고 본인인증한 프로필을 쓴다', async () => {
-    const res = await submit(body({ applicantName: '남의이름', phone: '010-9999-9999', address: '다른 주소', postalCode: '99999' }));
-    const profile = await profileOf(me.id);
+  it('신청할 때 적은 이름·생년월일·휴대폰·주소는 내 프로필에도 저장한다', async () => {
+    const res = await submit(body({ realName: '  박새봄  ', phone: '010-9876-5432' }));
     expect(res.status).toBe(201);
-    expect(res.body.applications[0]).toMatchObject({
-      applicantName: profile.real_name,
-      phone: profile.phone,
-      address: profile.address,
-      postalCode: profile.postal_code,
+    expect(await profileOf(me.id)).toEqual({
+      real_name: '박새봄',
+      birth_date: '1990-05-01',
+      phone: '010-9876-5432',
+      postal_code: '04620',
+      address: '서울특별시 중구 필동로1길 30',
     });
   });
 
   it('개인 신청은 단체명·담당자를 보내도 저장하지 않는다', async () => {
     const res = await submit(body({ organizationName: '어느 단체', contactPerson: '누군가' }));
-    expect(res.body.applications[0]).toMatchObject({ applicantName: (await profileOf(me.id)).real_name, contactPerson: null });
+    expect(res.body.applications[0]).toMatchObject({ applicantName: '김돌봄', contactPerson: null });
   });
 
-  it('본인인증 전 계정은 403(IDENTITY_REQUIRED), 주소가 없으면 400(PROFILE_INCOMPLETE)', async () => {
-    const legacy = await createUser({ verified: false });
-    const res = await submit(body(), legacy.token);
+  it('만 14세 미만은 403(UNDER_AGE)이고 아무것도 저장하지 않는다', async () => {
+    const before = await profileOf(me.id);
+    const res = await submit(body({ birthDate: seoulDate(-365 * 10) }));
     expect(res.status).toBe(403);
-    expect(res.body.error.code).toBe('IDENTITY_REQUIRED');
-
-    await getPool().query('UPDATE users SET address = NULL WHERE id = $1', [me.id]);
-    const noAddress = await submit(body());
-    expect(noAddress.status).toBe(400);
-    expect(noAddress.body.error.code).toBe('PROFILE_INCOMPLETE');
+    expect(res.body.error.code).toBe('UNDER_AGE');
     expect(await countApplications(me.id)).toBe(0);
+    expect(await profileOf(me.id)).toEqual(before);
+  });
+
+  it('이름 없이 가입만 한 계정도 신청하면 접수된다', async () => {
+    const fresh = await createUser({ verified: false });
+    const res = await submit(body(), fresh.token);
+    expect(res.status).toBe(201);
+    expect((await profileOf(fresh.id)).phone).toBe('010-1234-5678');
+  });
+
+  it('신청이 막히면(같은 나무 중복) 프로필도 바뀌지 않는다', async () => {
+    await submit(body());
+    const res = await submit(body({ realName: '바꾼이름' }));
+    expect(res.status).toBe(409);
+    expect((await profileOf(me.id)).real_name).toBe('김돌봄');
   });
 
   it('제출한 신청서는 그 나무 관리청 담당자의 심사 대기 목록에 들어간다', async () => {
@@ -191,6 +205,11 @@ describe('POST /applications', () => {
     ['기업·단체인데 단체명이 없으면', 'organizationName', async () => ({ participationType: 'civic_group', contactPerson: '박담당' })],
     ['활동계획이 없으면', 'activityPlan', async () => ({ activityPlan: '' })],
     ['안내 사항에 동의하지 않으면', 'agreed', async () => ({ agreed: false })],
+    ['이름이 비어 있으면', 'realName', async () => ({ realName: ' ' })],
+    ['생년월일이 없는 날짜면', 'birthDate', async () => ({ birthDate: '1990-02-30' })],
+    ['휴대폰 형식이 아니면', 'phone', async () => ({ phone: '02-123-4567' })],
+    ['우편번호가 5자리가 아니면', 'postalCode', async () => ({ postalCode: '0462' })],
+    ['주소가 비어 있으면', 'address', async () => ({ address: ' ' })],
   ])('%s 400이고 저장하지 않는다', async (_, field, change) => {
     const res = await submit(body(await change()));
     expect(res.status).toBe(400);

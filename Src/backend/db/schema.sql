@@ -158,6 +158,19 @@ CREATE TABLE public.district_codes (
 
 
 --
+-- Name: email_verifications; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.email_verifications (
+    email text NOT NULL,
+    code_hash text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    sent_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: monthly_reports; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -771,6 +784,14 @@ ALTER TABLE ONLY public.district_codes
 
 ALTER TABLE ONLY public.district_codes
     ADD CONSTRAINT district_codes_pkey PRIMARY KEY (district);
+
+
+--
+-- Name: email_verifications email_verifications_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.email_verifications
+    ADD CONSTRAINT email_verifications_pkey PRIMARY KEY (email);
 
 
 --
@@ -1452,4 +1473,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261124140000'),
     ('20261126120000'),
     ('20261126190000'),
-    ('20261128120000');
+    ('20261128120000'),
+    ('20261201170000');
