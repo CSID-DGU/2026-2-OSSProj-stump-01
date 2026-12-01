@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router'
 import AppLayout from './components/AppLayout'
 import ApplyPage from './pages/ApplyPage'
+import IntroGate from './components/IntroGate'
 import MyApplicationsPage from './pages/MyApplicationsPage'
 import RequireLogin from './components/RequireLogin'
 import HomePage from './pages/HomePage'
@@ -49,10 +50,16 @@ export default function App() {
           <Route path="stories/:id" element={<StoryEntryPage />} />
         </Route>
 
+        {/* 첫 주소: 로그인 안 했으면 소개 화면, 했으면 홈 */}
+        <Route element={<IntroGate />}>
+          <Route element={<AppLayout />}>
+            <Route index element={<HomePage />} />
+          </Route>
+        </Route>
+
         {/* 로그인해야 */}
         <Route element={<RequireLogin />}>
           <Route element={<AppLayout />}>
-            <Route index element={<HomePage />} />
             <Route path="records" element={<RecordsPage />} />
             <Route path="group" element={<OrganizationPage />} />
             <Route path="me" element={<MePage />} />

@@ -1,0 +1,72 @@
+/* 움직이는 나무 그림(TreeCanvas). 화면 UI 색은 디자인 토큰을 쓰고, 그림에만 필요한 색은 여기에 모은다. */
+
+.tree-canvas {
+  display: block;
+  width: 100%;
+
+  --tree-bark: var(--earth);
+  --tree-bark-dark: #4c3d29;
+  --tree-bark-light: #93795a;
+  --tree-snow: var(--surface);
+  --tree-flake: #7fa3d6;
+  --tree-ground: var(--subtle);
+  --tree-curb: var(--line-strong);
+
+  /* 까치 */
+  --bird-black: #171b22;
+  --bird-blue: #27406b;
+  --bird-white: #f3f4ee;
+
+  /* 봄: 개나리, 벚꽃잎, 나비 */
+  --forsythia: #f6c915;
+  --forsythia-stem: #7a7a3a;
+  --petal: #f4a9c0;
+  --butterfly-yellow: #ffd53d;
+  --butterfly-blue: #8dbcf5;
+  --butterfly-body: #3a3128;
+  --butterfly-edge: #5a4326;
+
+  /* 여름: 해, 그늘, 잠자리 */
+  --summer-sun: #ffbf2e;
+  --summer-shade: #1f3d29;
+  --dragonfly: #d9482b;
+  --dragonfly-dark: #7d2417;
+  --dragonfly-wing: #e8f2f6;
+  --dragonfly-vein: #8a9aa3;
+
+  /* 겨울 참새 */
+  --sparrow-back: #a27a52;
+  --sparrow-cap: #7c4a2b;
+  --sparrow-belly: #ece3d4;
+  --sparrow-dark: #2c231c;
+
+  /* 계절별 잎: 앞쪽 4색 + 뒤쪽(그늘) 1색 */
+  --leaf-spring-1: #8fc15f;
+  --leaf-spring-2: #a9d377;
+  --leaf-spring-3: #79ad54;
+  --leaf-spring-4: #c0de8e;
+  --leaf-spring-back: #648f48;
+  --leaf-summer-1: #3f7a4c;
+  --leaf-summer-2: #51905a;
+  --leaf-summer-3: #356a42;
+  --leaf-summer-4: #6ca466;
+  --leaf-summer-back: #2a5335;
+  --leaf-autumn-1: #ecbb22;
+  --leaf-autumn-2: #f5d043;
+  --leaf-autumn-3: #dd9d18;
+  --leaf-autumn-4: #f8dd72;
+  --leaf-autumn-back: #bf8f17;
+  --leaf-winter-1: #cfa53a;
+  --leaf-winter-2: #b98f2e;
+  --leaf-winter-3: #d9b95c;
+  --leaf-winter-4: #a87f2b;
+  --leaf-winter-back: #8f6d27;
+}
+
+.tree-canvas--hero {
+  aspect-ratio: 320 / 220;
+}
+
+.tree-canvas--street {
+  aspect-ratio: 320 / 100;
+}

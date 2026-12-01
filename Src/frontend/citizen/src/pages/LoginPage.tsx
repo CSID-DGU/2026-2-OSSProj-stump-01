@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import TreeCanvas from '../components/TreeCanvas'
 import { safeNext } from '../lib/safeNext'
 import { ApiError } from '../lib/api'
 import { OfficerAccountError, login, useAuth } from '../store/authStore'
@@ -38,12 +39,15 @@ export default function LoginPage() {
 
   return (
     <div className="app-shell tc-screen">
-      <form className="page auth-form" onSubmit={submit} noValidate>
-        <div className="auth-brand display-xl">TreeCare</div>
-        <div className="page-title">
-          <h1 className="display">로그인</h1>
-          <p className="body">가로수 한 그루와 시민 한 명을 잇는 돌봄 서비스예요.</p>
-        </div>
+      <form className="page auth-form login" onSubmit={submit} noValidate>
+        <Link className="login__back" to="/">
+          ‹ 서울 TreeCare
+        </Link>
+        <h1 className="display login__title">
+          다시 오셨네요.
+          <br />
+          오늘도 한 그루 돌봐요
+        </h1>
 
         <div className="tc-field">
           <label className="tc-field__label" htmlFor="login-email">
@@ -80,13 +84,17 @@ export default function LoginPage() {
           </p>
         )}
 
-        <div className="page-bottom">
+        <div className="login__actions">
           <button className="tc-btn tc-btn--primary" type="submit" disabled={!ready || sending}>
             {sending ? '로그인하는 중' : '로그인'}
           </button>
           <Link className="tc-link auth-switch" to={`/signup${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>
             처음이에요 · 회원가입
           </Link>
+        </div>
+
+        <div className="login__street">
+          <TreeCanvas variant="street" />
         </div>
       </form>
     </div>
