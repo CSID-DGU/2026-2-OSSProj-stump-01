@@ -733,6 +733,7 @@ paths:
         - { name: bbox, in: query, required: true, description: "서남쪽 경도,위도,동북쪽 경도,위도", schema: { type: string, example: "126.975,37.560,126.990,37.570" } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 2000, default: 500 } }
         - { name: district, in: query, description: 자치구 이름(나무가 서 있는 위치 기준). 주면 그 구의 나무만, schema: { type: string, example: 중구 } }
+        - { name: only, in: query, description: "cared_or_reported: 이번 달 돌보미가 있거나(활동 기간이 걸친 승인 신청서) 미처리 신고가 있는 나무만. 이런 나무는 적어서 지도를 넓게 봐도 limit에 잘리지 않는다(#167)", schema: { type: string, enum: [cared_or_reported] } }
       responses:
         '200':
           description: 나무 목록

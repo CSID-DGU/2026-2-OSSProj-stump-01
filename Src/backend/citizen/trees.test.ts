@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { closePool, getPool } from '../common/db.js';
-import { createActivity, createApplication, createTree, createUser, resetData } from '../test/fixtures.js';
+import { createActivity, createApplication, createIncident, createTree, createUser, resetData } from '../test/fixtures.js';
 import { parseBbox } from './trees.js';
 
 const api = createApp();
@@ -94,6 +94,43 @@ describe('GET /trees', () => {
 
     const detail = await request(api).get(`/trees/${inactive}`);
     expect(detail.body.careGap).toBe('inactive');
+  });
+
+  it('only=cared_or_reported 면 이번 달 돌보미가 있거나 미처리 신고가 있는 나무만 준다 (#167)', async () => {
+    const { rows } = await getPool().query<{ start: string; end: string; past: string }>(
+      `SELECT to_char(d - 30, 'YYYY-MM-DD') AS start, to_char(d + 30, 'YYYY-MM-DD') AS end, to_char(d - 400, 'YYYY-MM-DD') AS past
+       FROM (SELECT (now() AT TIME ZONE 'Asia/Seoul')::date AS d) x`,
+    );
+    const { start, end, past } = rows[0]!;
+    const officer = await createUser({ role: 'officer' });
+    const citizen = await createUser();
+    await createTree(); // 돌보미도 신고도 없는 나무
+    const cared = await createTree();
+    const pendingOnly = await createTree();
+    const expired = await createTree();
+    const reported = await createTree();
+    const resolved = await createTree();
+    await createApplication({ userId: citizen.id, treeId: cared, status: 'approved', reviewedBy: officer.id, periodStart: start, periodEnd: end });
+    await createApplication({ userId: citizen.id, treeId: pendingOnly, periodStart: start, periodEnd: end }); // 대기는 돌보미가 아니다
+    await createApplication({ userId: citizen.id, treeId: expired, status: 'approved', reviewedBy: officer.id, periodStart: past, periodEnd: start }); // 지난달에 끝남
+    await createIncident({ userId: citizen.id, treeId: reported });
+    const done = await createIncident({ userId: citizen.id, treeId: resolved });
+    await getPool().query("UPDATE reports SET status = 'resolved', inspected_at = now(), resolved_at = now() WHERE id = $1", [done]);
+
+    const all = await request(api).get(`/trees?bbox=${BBOX}`);
+    expect(all.body.trees).toHaveLength(6);
+
+    const res = await request(api).get(`/trees?bbox=${BBOX}&only=cared_or_reported`);
+    expect(res.status).toBe(200);
+    expect(new Set(res.body.trees.map((t: { id: number }) => t.id))).toEqual(new Set([cared, reported]));
+    expect(res.body.trees.find((t: { id: number }) => t.id === reported)).toMatchObject({ hasOpenReport: true, careGap: 'no_caregiver' });
+    expect(res.body.truncated).toBe(false);
+
+    // 범위·자치구·limit 조건은 그대로 걸린다
+    expect((await request(api).get(`/trees?bbox=${BBOX}&only=cared_or_reported&limit=1`)).body).toMatchObject({ truncated: true });
+    expect((await request(api).get(`/trees?bbox=${BBOX}&only=cared_or_reported&district=종로구`)).body.trees).toEqual([]);
+    expect((await request(api).get(`/trees?bbox=126.0,37.0,126.5,37.1&only=cared_or_reported`)).body.trees).toEqual([]);
+    expect((await request(api).get(`/trees?bbox=${BBOX}&only=everything`)).status).toBe(400);
   });
 
   it('district 를 주면 그 구만, limit 에 걸리면 truncated', async () => {

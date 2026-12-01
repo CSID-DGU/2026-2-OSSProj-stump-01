@@ -1,7 +1,7 @@
 // #4 나무 조회 (지도·상세·QR). 로그인 없이 쓴다.
 import { Router } from 'express';
 import { z } from 'zod';
-import { careGapSql, type CareGap } from '../common/care-gaps.js';
+import { activeCaregiverSql, careGapSql, CURRENT_MONTH_START_SQL, type CareGap } from '../common/care-gaps.js';
 import { getPool } from '../common/db.js';
 import { badRequest, notFound } from '../common/errors.js';
 import { treeNameSql } from '../common/tree-name.js';
@@ -18,6 +18,9 @@ const listQuery = z.object({
   bbox: z.string(), // "minLng,minLat,maxLng,maxLat"
   limit: z.coerce.number().int().min(1).max(MAX_LIMIT).default(DEFAULT_LIMIT),
   district: z.string().trim().min(1).optional(), // 자치구 이름. 주면 그 구의 나무만
+  // cared_or_reported: 이번 달 돌보미가 있거나 미처리 신고가 있는 나무만(#167).
+  // 지도를 넓게 보면 전체 나무는 limit에 잘리지만, 이런 나무는 적어서 넓게 봐도 빠짐없이 온다
+  only: z.enum(['cared_or_reported']).optional(),
 });
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 
@@ -104,11 +107,22 @@ export const treesRouter = Router();
 
 // 지도 범위 안의 나무. 공간 인덱스(GiST)로 찾는다. limit 에 걸리면 truncated=true (지도를 더 확대하라는 뜻)
 treesRouter.get('/', async (req, res) => {
-  const { bbox, limit, district } = listQuery.parse(req.query);
+  const { bbox, limit, district, only } = listQuery.parse(req.query);
   const [minLng, minLat, maxLng, maxLat] = parseBbox(bbox);
+  // only가 있으면 돌보미·미처리 신고가 있는 나무 id를 먼저 모으고(서울 전체에서도 적다) 그 나무만 범위로 거른다.
+  // 돌보미 기준은 관리 사각지대(#22)와 같다: 이번 달에 활동 기간이 걸친 승인 신청서
+  const from =
+    only === 'cared_or_reported'
+      ? `FROM (
+           SELECT a.tree_id FROM caregiver_applications a WHERE ${activeCaregiverSql('a', CURRENT_MONTH_START_SQL)}
+           UNION
+           SELECT rc.tree_id FROM reports r JOIN records rc ON rc.id = r.record_id WHERE r.status <> 'resolved'
+         ) picked
+         JOIN trees t ON t.id = picked.tree_id`
+      : 'FROM trees t';
   const { rows } = await getPool().query<TreeRow>(
     `${SELECT_TREE}
-     FROM trees t
+     ${from}
      WHERE ST_Intersects(t.location, ST_MakeEnvelope($1, $2, $3, $4, 4326)::geography)
        AND ($6::text IS NULL OR t.district = $6)
      LIMIT $5`,
