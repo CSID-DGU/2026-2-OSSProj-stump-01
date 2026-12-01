@@ -362,6 +362,8 @@ export type TodayWeather = {
   date: string
   tempMax: number | null // 일 최고기온(℃)
   tempMin: number | null
+  tempNow: number | null // 현재 기온(℃, 관측값). 못 받으면 null
+  tempNowAt: string | null // 관측 시각 "17:00"
   isHeatwave: boolean // 최고기온 33℃ 이상이거나 폭염특보
   warnings: string[] // 예: ["폭염경보"]
   recommendedTimes: { start: string; end: string }[] // 활동 추천 시간대

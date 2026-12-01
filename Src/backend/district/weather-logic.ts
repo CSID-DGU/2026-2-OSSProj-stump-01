@@ -75,6 +75,21 @@ export function forecastBase(now: Date): { baseDate: string; baseTime: string } 
   return { baseDate: yesterday.replaceAll('-', ''), baseTime: '2300' };
 }
 
+// ── 초단기실황(현재 기온) ──
+const OBSERVATION_DELAY_MINUTES = 15; // 실황은 매시 정각 관측값이 10분쯤 뒤에 올라온다. 넉넉히 잡는다
+
+/** 지금 물을 수 있는 가장 최근 실황의 기준 시각 */
+export function observationBase(now: Date): { baseDate: string; baseTime: string } {
+  const { date, hour } = kstParts(new Date(now.getTime() - OBSERVATION_DELAY_MINUTES * 60 * 1000));
+  return { baseDate: date.replaceAll('-', ''), baseTime: `${String(hour).padStart(2, '0')}00` };
+}
+
+/** 초단기실황 항목(getUltraSrtNcst)에서 기온(T1H)을 꺼낸다. 없거나 결측값(-900 이하)이면 null */
+export function parseCurrentTemp(items: { category: string; obsrValue: string }[]): number | null {
+  const value = Number(items.find((i) => i.category === 'T1H')?.obsrValue);
+  return Number.isFinite(value) && value > -900 ? value : null;
+}
+
 // ── 단기예보 해석 ──
 /** 기상청 단기예보 응답 항목 하나 (getVilageFcst) */
 export type ForecastItem = { category: string; fcstDate: string; fcstTime: string; fcstValue: string };

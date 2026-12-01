@@ -7,6 +7,8 @@ type WeatherTodayProps = {
   placeLabel: string // "은행나무, 난계로 기준" 같은 설명
 }
 
+const degree = (t: number | null) => (t !== null ? `${Math.round(t)}°` : '-')
+
 // 오늘의 날씨와 활동 추천 시간 (#79, API #72)
 // 기상청 단기예보·특보로 서버가 계산한 값을 그대로 보여 준다. 폭염(33℃ 이상 또는 폭염특보)이면 낮 활동 자제를 알린다.
 export default function WeatherToday({ treeId, placeLabel }: WeatherTodayProps) {
@@ -58,11 +60,24 @@ export default function WeatherToday({ treeId, placeLabel }: WeatherTodayProps) 
         )}
       </div>
 
-      <div className="weather__temps">
-        <span className="display-xl weather__max">{weather.tempMax !== null ? `${Math.round(weather.tempMax)}°` : '-'}</span>
-        <span className="body weather-muted">
-          최고{weather.tempMin !== null ? ` · 최저 ${Math.round(weather.tempMin)}°` : ''}
-        </span>
+      {/* 현재 기온이 있으면 크게, 최고·최저는 따로 같은 크기로. 현재 기온이 없으면 최고·최저를 같이 키운다 */}
+      <div className={weather.tempNow != null ? 'weather__temps' : 'weather__temps is-range-only'}>
+        {weather.tempNow != null && (
+          <div className="weather__now">
+            <span className="caption weather-muted">현재 기온 ({weather.tempNowAt} 관측)</span>
+            <span className="weather__value">{degree(weather.tempNow)}</span>
+          </div>
+        )}
+        <dl className="weather__range">
+          <div>
+            <dt className="caption weather-muted">최고</dt>
+            <dd className="weather__value weather__max">{degree(weather.tempMax)}</dd>
+          </div>
+          <div>
+            <dt className="caption weather-muted">최저</dt>
+            <dd className="weather__value">{degree(weather.tempMin)}</dd>
+          </div>
+        </dl>
       </div>
 
       <div className="tc-rows">
