@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { Request } from 'express';
 import multer from 'multer';
 import { uploadDir } from './config.js';
@@ -45,6 +46,11 @@ export function uploadedFiles(req: Request): Express.Multer.File[] {
 }
 
 export const photoUrl = (file: Express.Multer.File) => `${UPLOADS_URL_PREFIX}/${file.filename}`;
+
+/** 저장해 둔 사진 한 장을 지운다(프로필 사진을 바꾸거나 없앨 때). url 은 "/uploads/<파일이름>" */
+export async function removePhotoByUrl(url: string | null): Promise<void> {
+  if (url) await unlink(join(uploadDir(), basename(url))).catch(() => undefined);
+}
 
 /** 요청이 실패했을 때 이미 저장한 사진을 지운다(남은 파일이 쌓이지 않게). */
 export async function removeUploadedFiles(req: Request): Promise<void> {

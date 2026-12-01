@@ -52,6 +52,7 @@ erDiagram
         varchar identity_ci_hash UK "쓰지 않음(본인인증을 없앰)"
         timestamptz identity_verified_at "쓰지 않음(본인인증을 없앰)"
         boolean ranking_hidden "순위 끄기. true면 순위·MVP 목록에서 빠진다"
+        text profile_photo_url "프로필 사진 주소. 본인 화면에만 보인다. null=기본 그림"
         timestamptz created_at
     }
 

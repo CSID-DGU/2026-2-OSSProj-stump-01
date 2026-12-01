@@ -81,3 +81,62 @@
   margin: 0 auto;
   word-break: keep-all;
 }
+
+/* "나" 화면 머리: 이름·이메일 오른쪽에 프로필 그림 */
+.me-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.me-head .page-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.me-photo {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.me-avatar {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--subtle);
+  cursor: pointer;
+}
+
+.me-avatar svg,
+.me-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  fill: var(--primary);
+}
+
+.me-avatar__leaf {
+  fill: var(--mark);
+}
+
+.me-photo__action {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.me-photo__error {
+  max-width: 120px;
+  text-align: center;
+}

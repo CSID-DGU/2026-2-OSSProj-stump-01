@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router'
 import PageTitle from '../components/PageTitle'
+import ProfilePhoto from '../components/ProfilePhoto'
 import InstallHint from '../components/InstallHint'
 import { logout, useAuth } from '../store/authStore'
 import { refreshNotifications, useNotifications } from '../store/notificationStore'
@@ -21,40 +22,43 @@ export default function MePage() {
 
   return (
     <div className="page">
-      <PageTitle title={`${user.nickname} 님`} description={user.email} />
+      <div className="me-head">
+        <PageTitle title={`${user.nickname} 님`} description={user.email} />
+        <ProfilePhoto url={user.photoUrl} />
+      </div>
 
-      <div className="tc-rows">
-        <Link className="tc-row me-link" to="/me/profile">
+      <nav className="menu" aria-label="내 메뉴">
+        <Link className="menu__item" to="/me/profile">
           <span>내 정보</span>
           <span className="tc-row__value">보기</span>
         </Link>
-        <Link className="tc-row me-link" to="/notifications">
+        <Link className="menu__item" to="/notifications">
           <span>알림</span>
           <span className="tc-row__value">{unreadCount > 0 ? `새 알림 ${unreadCount}개` : '모두 읽음'}</span>
         </Link>
-        <Link className="tc-row me-link" to="/rewards">
+        <Link className="menu__item" to="/rewards">
           <span>배지·순위</span>
           <span className="tc-row__value">보기</span>
         </Link>
-        <Link className="tc-row me-link" to="/me/reactions">
+        <Link className="menu__item" to="/me/reactions">
           <span>받은 호응</span>
           <span className="tc-row__value">보기</span>
         </Link>
-        <Link className="tc-row me-link" to="/education">
+        <Link className="menu__item" to="/education">
           <span>돌보미 교육</span>
           <span className={user.educationCompleted ? 'tc-row__value' : 'tc-row__value tc-row__value--earth'}>
             {user.educationCompleted ? '이수함' : '아직 안 함 · 시작하기'}
           </span>
         </Link>
-        <Link className="tc-row me-link" to="/applications">
+        <Link className="menu__item" to="/applications">
           <span>돌보미 신청 현황</span>
           <span className="tc-row__value">보기</span>
         </Link>
-        <Link className="tc-row me-link" to="/rentals">
+        <Link className="menu__item" to="/rentals">
           <span>활동 물품 신청</span>
           <span className="tc-row__value">보기</span>
         </Link>
-      </div>
+      </nav>
 
       {/* 홈 화면에 추가 (#84). 휴대폰에서, 아직 홈 화면 앱이 아닐 때만 보인다 */}
       <InstallHint place="me" />

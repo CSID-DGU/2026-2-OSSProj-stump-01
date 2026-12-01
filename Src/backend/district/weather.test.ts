@@ -21,6 +21,7 @@ beforeEach(async () => {
   weatherDeps.fetchJson = async (url: string) => {
     calls.push(url);
     if (url.includes('getVilageFcst')) return kmaOk(forecastItems('2026-08-03', {}, { tmx: 34, tmn: 26 }));
+    if (url.includes('getUltraSrtNcst')) return kmaOk([{ category: 'REH', obsrValue: '60' }, { category: 'T1H', obsrValue: '29.4' }]);
     return kmaOk([{ t6: 'o 폭염경보 : 서울, 인천' }]);
   };
 });
@@ -48,6 +49,33 @@ describe('GET /weather/today', () => {
     const fcst = new URL(calls.find((u) => u.includes('getVilageFcst'))!);
     expect(fcst.searchParams.get('nx')).toBe('60');
     expect(fcst.searchParams.get('base_time')).toBe('0200');
+  });
+
+  it('초단기실황의 현재 기온과 관측 시각을 준다', async () => {
+    const res = await request(api).get('/weather/today');
+    expect(res.body).toMatchObject({ tempNow: 29.4, tempNowAt: '09:00' });
+    const ncst = new URL(calls.find((u) => u.includes('getUltraSrtNcst'))!);
+    expect(ncst.searchParams.get('base_date')).toBe('20260803');
+    expect(ncst.searchParams.get('base_time')).toBe('0900');
+  });
+
+  it('매시 15분 전에는 앞 시각의 실황을 묻는다(자정이면 어제 23시)', async () => {
+    weatherDeps.now = () => new Date('2026-08-02T15:05:00Z'); // 한국 시간 08-03 00:05
+    await request(api).get('/weather/today');
+    const ncst = new URL(calls.find((u) => u.includes('getUltraSrtNcst'))!);
+    expect(ncst.searchParams.get('base_date')).toBe('20260802');
+    expect(ncst.searchParams.get('base_time')).toBe('2300');
+  });
+
+  it('실황만 실패하면 현재 기온은 null이고 나머지는 그대로 준다', async () => {
+    const ok = weatherDeps.fetchJson;
+    weatherDeps.fetchJson = async (url: string) => {
+      if (url.includes('getUltraSrtNcst')) throw new Error('기상청 응답 500');
+      return ok(url);
+    };
+    const res = await request(api).get('/weather/today');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ tempNow: null, tempNowAt: null, tempMax: 34, tempMin: 26 });
   });
 
   it('treeId를 주면 그 나무 위치의 격자로 묻는다', async () => {

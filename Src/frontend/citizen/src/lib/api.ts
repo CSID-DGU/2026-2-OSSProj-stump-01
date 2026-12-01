@@ -238,6 +238,7 @@ export type User = {
   agency: string | null // 구청 담당자의 소속 관리청
   educationCompleted: boolean // 돌보미 교육 이수 여부
   profile: Profile
+  photoUrl: string | null // 프로필 사진. 화면에서는 photoUrl()로 감싸 쓴다
 }
 
 // 본인만 보는 내 정보. 돌보미 신청 때 적은 값이다. 휴대폰·우편번호·주소는 내 정보에서도 고친다
@@ -370,6 +371,8 @@ export type TodayWeather = {
   date: string
   tempMax: number | null // 일 최고기온(℃)
   tempMin: number | null
+  tempNow: number | null // 현재 기온(℃, 관측값). 못 받으면 null
+  tempNowAt: string | null // 관측 시각 "17:00"
   isHeatwave: boolean // 최고기온 33℃ 이상이거나 폭염특보
   warnings: string[] // 예: ["폭염경보"]
   recommendedTimes: { start: string; end: string }[] // 활동 추천 시간대
@@ -563,6 +566,14 @@ export const api = {
 
   // 내 정보 고치기: 별명, 휴대폰, 주소(우편번호와 같이)
   updateMe: (input: { nickname?: string; phone?: string; postalCode?: string; address?: string }) => request<User>('PATCH', '/auth/me', input),
+
+  // 프로필 사진 올리기·바꾸기, 없애기 (본인에게만 보인다)
+  setProfilePhoto: (file: File) => {
+    const f = new FormData()
+    f.append('photos', file)
+    return request<User>('PUT', '/auth/me/photo', f)
+  },
+  removeProfilePhoto: () => request<User>('DELETE', '/auth/me/photo'),
 
   // 로그인 (시민·구청 담당자 공통)
   login: (input: { email: string; password: string }) => post<AuthResponse>('/auth/login', input),

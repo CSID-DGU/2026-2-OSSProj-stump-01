@@ -9,8 +9,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, signToken } from '../common/auth.js';
 import { getPool } from '../common/db.js';
-import { conflict, HttpError, notFound } from '../common/errors.js';
+import { badRequest, conflict, HttpError, notFound } from '../common/errors.js';
 import { normalizePhone, PHONE_PATTERN } from '../common/person.js';
+import { photoUpload, photoUrl, removePhotoByUrl, removeUploadedFiles, uploadedFiles } from '../common/uploads.js';
 import { assertEmailVerified, emailRouter } from './email-verification.js';
 
 const scrypt = promisify(scryptCb);
@@ -55,6 +56,7 @@ export type UserView = {
   role: 'citizen' | 'officer';
   agency: string | null; // 구청 담당자의 소속 관리청
   educationCompleted: boolean; // 돌보미 교육 이수 여부(#10)
+  photoUrl: string | null; // 본인이 고른 프로필 사진
   profile: {
     realName: string | null; // 돌보미 신청 때 적은 값(다음 신청 때 바뀐다)
     birthDate: string | null;
@@ -76,10 +78,11 @@ type UserRow = {
   phone: string | null;
   postal_code: string | null;
   address: string | null;
+  profile_photo_url: string | null;
 };
 
 const USER_COLUMNS = `id, email, nickname, role, agency, education_completed_at, real_name,
-  to_char(birth_date, 'YYYY-MM-DD') AS birth_date, phone, postal_code, address`;
+  to_char(birth_date, 'YYYY-MM-DD') AS birth_date, phone, postal_code, address, profile_photo_url`;
 
 // 비밀번호 해시는 절대 응답에 넣지 않는다
 function toView(r: UserRow): UserView {
@@ -90,6 +93,7 @@ function toView(r: UserRow): UserView {
     role: r.role,
     agency: r.agency,
     educationCompleted: r.education_completed_at !== null,
+    photoUrl: r.profile_photo_url, // 본인 응답에만 담는다
     profile: {
       realName: r.real_name,
       birthDate: r.birth_date,
@@ -169,5 +173,35 @@ authRouter.patch('/me', authenticate, async (req, res) => {
      WHERE id = $1`,
     [req.user!.id, b.nickname ?? null, b.postalCode ?? null, b.address ?? null, b.phone ?? null],
   );
+  res.json(toView(await findUser(req.user!.id)));
+});
+
+/** 프로필 사진 칸을 바꾸고 옛 파일을 지운다 */
+async function setProfilePhoto(userId: number, url: string | null): Promise<void> {
+  const { rows } = await getPool().query<{ old: string | null }>(
+    `UPDATE users u SET profile_photo_url = $2
+     FROM (SELECT id, profile_photo_url AS old FROM users WHERE id = $1 FOR UPDATE) before
+     WHERE u.id = before.id RETURNING before.old`,
+    [userId, url],
+  );
+  await removePhotoByUrl(rows[0]?.old ?? null);
+}
+
+// 프로필 사진 올리기·바꾸기: "photos" 칸에 한 장
+authRouter.put('/me/photo', authenticate, photoUpload(), async (req, res) => {
+  const files = uploadedFiles(req);
+  try {
+    if (files.length !== 1) throw badRequest('프로필 사진은 한 장만 올린다.');
+    await setProfilePhoto(req.user!.id, photoUrl(files[0]!));
+  } catch (err) {
+    await removeUploadedFiles(req);
+    throw err;
+  }
+  res.json(toView(await findUser(req.user!.id)));
+});
+
+// 프로필 사진 없애기(기본 그림으로)
+authRouter.delete('/me/photo', authenticate, async (req, res) => {
+  await setProfilePhoto(req.user!.id, null);
   res.json(toView(await findUser(req.user!.id)));
 });

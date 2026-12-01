@@ -36,16 +36,17 @@
 /* 내 위치 */
 .me-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--cold); border: 2.5px solid var(--surface); box-shadow: 0 0 0 6px rgba(79, 127, 191, 0.2), 0 1px 3px rgba(0, 0, 0, 0.3); pointer-events: none; }
 
-/* #40 돌보미 신청: 담기 버튼과 신청서로 가는 줄 */
+/* #40 돌보미 신청: 담기 버튼과 신청서로 가는 버튼 */
 .map-page__apply {
   padding-top: var(--space-3);
 }
 
 .map-page__cart {
-  color: inherit;
-  text-decoration: none;
-  min-height: var(--tap-target);
-  align-items: center;
+  flex-shrink: 0;
+}
+
+.map-page__tree {
+  margin-bottom: var(--space-2);
 }
 
 /* #37 나무 구분: 내가 돌보는 나무(노랑) · 돌보미가 있는 나무(초록) · 돌보미를 기다리는 나무(속 빈 초록) */

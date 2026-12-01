@@ -15,12 +15,52 @@
 
 .weather__temps {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
-.weather__max {
+.weather__now {
+  display: flex;
+  flex-direction: column;
+}
+
+.weather__range {
+  display: flex;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.weather__range dd {
+  margin: 0;
+}
+
+.weather__value {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.weather__now .weather__value {
+  font-size: 44px;
+  line-height: 52px;
+}
+
+/* 현재 기온이 없으면 최고·최저가 주인공: 글씨·숫자 크기를 똑같이 */
+.weather__temps.is-range-only .weather__range {
+  width: 100%;
+}
+
+.weather__temps.is-range-only .weather__range > div {
+  flex: 1;
+}
+
+.weather__temps.is-range-only .weather__value {
+  font-size: 36px;
+  line-height: 44px;
 }
 
 /* 폭염일 때는 최고기온 숫자를 경고 색으로 */

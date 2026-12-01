@@ -14,8 +14,25 @@
   color: var(--muted);
 }
 
+/* 이야기·나이테·수종: 누르는 버튼으로 보이게 세 칸으로 나눈다 */
 .tree-tabs {
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-2);
+}
+
+.tree-tabs .tc-tab {
+  flex: 1;
+  min-height: var(--tap-target);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--ink);
+  line-height: 24px;
+}
+
+.tree-tabs .tc-tab[aria-selected="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 .tree-source {
