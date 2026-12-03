@@ -189,6 +189,34 @@ img {
   gap: var(--space-2);
 }
 
+/* 홈의 알림 칸: 종 그림 + 안 읽은 개수 빨간 동그라미 */
+.home-alert__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.home-alert__icon {
+  width: 22px;
+  height: 22px;
+  color: var(--primary);
+}
+
+.home-alert__count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* 누르는 칸: 테두리 있는 버튼 + 오른쪽 화살표. 기록·나·지도처럼 다른 화면으로 가는 항목에 쓴다 */
 .menu {
   display: flex;
