@@ -54,7 +54,8 @@ img {
 .app-shell > .tc-nav {
   position: sticky;
   bottom: 0;
-  padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  padding-top: 4px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   height: auto;
   border-top: 1px solid var(--line);
 }
@@ -112,8 +113,31 @@ img {
     z-index: 1;
   }
 
+  /* 위쪽 메뉴는 글자만: 아이콘을 숨기고 지금 화면은 노란 밑줄로 */
   .app-shell > .tc-nav a {
     flex-direction: column;
+    min-height: 0;
+    gap: 6px;
+    border-radius: 0;
+  }
+
+  .app-shell > .tc-nav .tc-nav__icon {
+    display: none;
+  }
+
+  .app-shell > .tc-nav a::after {
+    content: "";
+    width: 24px;
+    height: 3px;
+    background: transparent;
+  }
+
+  .app-shell > .tc-nav a[aria-current="page"] {
+    color: var(--ink);
+  }
+
+  .app-shell > .tc-nav a[aria-current="page"]::after {
+    background: var(--mark);
   }
 
   /* QR 안내, 현장 사진 촬영, 홈 화면 추가처럼 현장에서만 쓰는 것에 붙인다 */
