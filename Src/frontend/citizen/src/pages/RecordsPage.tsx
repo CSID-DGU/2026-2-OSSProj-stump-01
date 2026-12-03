@@ -38,6 +38,9 @@ export default function RecordsPage() {
   const openDays = new Set(activities.filter((r) => r.monthlyReportId === null).map((r) => r.activityDate)).size
   const approvedMinutes = (reports ?? []).reduce((sum, r) => sum + (r.status === 'approved' ? (r.volunteerMinutes ?? 0) : 0), 0)
   const waiting = (reports ?? []).filter((r) => r.status === 'submitted').length
+  // 불러오는 동안 "낼 기록 없음"·"0분 인정" 같은 틀린 값을 먼저 보이지 않게 자리만 둔다
+  const loading = (records === null || reports === null) && !error
+  const skeleton = <span className="menu__skeleton" aria-label="불러오는 중" />
 
   return (
     <div className="page">
@@ -52,7 +55,11 @@ export default function RecordsPage() {
       <nav className="menu" aria-label="기록 메뉴">
         <Link className="menu__item" to="/reports/new">
           <span className="label-lg">월간 보고서 쓰기</span>
-          <span className={openDays > 0 ? 'tc-row__value' : 'tc-row__value hours-help'}>{openDays > 0 ? `아직 안 낸 날 ${openDays}일` : '낼 기록 없음'}</span>
+          {loading ? (
+            skeleton
+          ) : (
+            <span className={openDays > 0 ? 'tc-row__value' : 'tc-row__value hours-help'}>{openDays > 0 ? `아직 안 낸 날 ${openDays}일` : '낼 기록 없음'}</span>
+          )}
         </Link>
         <Link className="menu__item" to="/seasons">
           <span className="label-lg">사계절 사진</span>
@@ -60,9 +67,13 @@ export default function RecordsPage() {
         </Link>
         <Link className="menu__item" to="/volunteer-hours">
           <span className="label-lg">내 봉사시간</span>
-          <span className="tc-row__value">
-            {formatMinutes(approvedMinutes)} 인정{waiting > 0 ? ` · 검토 대기 ${waiting}건` : ''}
-          </span>
+          {loading ? (
+            skeleton
+          ) : (
+            <span className="tc-row__value">
+              {formatMinutes(approvedMinutes)} 인정{waiting > 0 ? ` · 검토 대기 ${waiting}건` : ''}
+            </span>
+          )}
         </Link>
       </nav>
 
