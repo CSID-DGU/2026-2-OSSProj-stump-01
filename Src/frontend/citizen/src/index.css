@@ -87,9 +87,22 @@ img {
   gap: var(--space-3);
 }
 
-.home-report-link {
+.home-report-btn {
+  gap: var(--space-2);
+  height: 48px;
+  font-weight: 600;
+}
+
+.home-report-btn__icon {
+  width: 20px;
+  height: 20px;
+  color: var(--danger);
+}
+
+.home-report-help {
+  margin-top: calc(-1 * var(--space-1));
   text-align: center;
-  line-height: var(--tap-target);
+  color: var(--muted);
 }
 
 /* 데스크탑(1024px 이상): 하단 탭을 위로 올리고, 현장 기능은 숨긴다 */
