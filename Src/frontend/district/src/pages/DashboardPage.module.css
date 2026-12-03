@@ -208,3 +208,14 @@
   border-left-color: var(--color-highlight);
 }
 
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: middle;
+}

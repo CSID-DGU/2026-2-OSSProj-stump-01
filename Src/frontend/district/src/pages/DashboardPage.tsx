@@ -22,6 +22,12 @@ export function DashboardPage() {
   const organizationId = Number.isInteger(orgParam) && orgParam > 0 ? orgParam : null;
 
   const { data, error, loading } = useDashboard({ month, organizationId });
+  // 보고서 미제출 목록은 달을 고르지 않았으면 지난달 기준으로 본다.
+  // 이번 달 보고서는 달이 끝나야 내므로, 이번 달 기준이면 거의 모두가 '미제출'로 보여 쓸모가 없다.
+  const pickedMonth = monthParam !== null && MONTH_RE.test(monthParam);
+  const reportMonth = pickedMonth ? month : addMonths(thisMonth, -1);
+  const missing = useDashboard({ month: reportMonth, organizationId });
+  const rep = missing.data;
 
   function setFilter(key: 'month' | 'organizationId', value: string) {
     const next = new URLSearchParams(params);
@@ -71,7 +77,7 @@ export function DashboardPage() {
             id="month-filter"
             className={styles.select}
             value={month}
-            onChange={(e) => setFilter('month', e.target.value === thisMonth ? '' : e.target.value)}
+            onChange={(e) => setFilter('month', e.target.value)} // 이번 달도 주소에 남겨, 미제출 칸이 지난달로 돌아가지 않게 한다
           >
             {months.map((m) => (
               <option key={m} value={m}>
@@ -120,14 +126,28 @@ export function DashboardPage() {
           <div className={styles.columns}>
             <section className={styles.section}>
               <div className={styles.sectionHead}>
-                <h2>{monthLabel(data.month)} 보고서 미제출 돌보미</h2>
-                <span className={styles.muted}>
-                  활동 중 {data.caregivers.active}명 중 {data.caregivers.missingReport}명
-                </span>
+                <h2>
+                  {monthLabel(reportMonth)} 보고서 미제출 돌보미
+                  {!pickedMonth && <span className={styles.badge}>지난달</span>}
+                </h2>
+                {rep && (
+                  <span className={styles.muted}>
+                    활동 중 {rep.caregivers.active}명 중 {rep.caregivers.missingReport}명
+                  </span>
+                )}
               </div>
-              {data.caregivers.missingReport === 0 ? (
+              {!pickedMonth && (
+                <p className={styles.muted}>{monthLabel(thisMonth)} 보고서는 달이 끝난 뒤 받습니다. 위에서 집계 달을 고르면 그 달 기준으로 바뀝니다.</p>
+              )}
+              {missing.error ? (
+                <p className={styles.error} role="alert">
+                  미제출 돌보미를 불러오지 못했습니다. {missing.error.message}
+                </p>
+              ) : !rep ? (
+                <p className={styles.muted}>불러오는 중…</p>
+              ) : rep.caregivers.missingReport === 0 ? (
                 <p className={styles.empty}>
-                  {data.caregivers.active === 0 ? '이 달에 활동 중인 돌보미가 없습니다.' : '모든 돌보미가 보고서를 냈습니다.'}
+                  {rep.caregivers.active === 0 ? '이 달에 활동 중인 돌보미가 없습니다.' : '모든 돌보미가 보고서를 냈습니다.'}
                 </p>
               ) : (
                 <table className={styles.table}>
@@ -139,7 +159,7 @@ export function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.caregivers.missingReportList.map((c) => (
+                    {rep.caregivers.missingReportList.map((c) => (
                       <tr key={c.userId}>
                         <td>{c.nickname}</td>
                         <td>{c.realName ?? '-'}</td>
@@ -149,9 +169,9 @@ export function DashboardPage() {
                   </tbody>
                 </table>
               )}
-              {data.caregivers.missingReport > data.caregivers.missingReportList.length && (
+              {rep && rep.caregivers.missingReport > rep.caregivers.missingReportList.length && (
                 <p className={styles.muted}>
-                  {data.caregivers.missingReport - data.caregivers.missingReportList.length}명 더 있습니다.
+                  {rep.caregivers.missingReport - rep.caregivers.missingReportList.length}명 더 있습니다.
                 </p>
               )}
             </section>

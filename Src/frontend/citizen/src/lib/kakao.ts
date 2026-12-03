@@ -6,9 +6,12 @@ export const KAKAO_MAP_KEY: string | undefined = import.meta.env.VITE_KAKAO_MAP_
 // SDK 타입은 최소한만 선언한다 (우리가 쓰는 것만)
 export interface KakaoLatLng { getLat(): number; getLng(): number }
 export interface KakaoBounds { getSouthWest(): KakaoLatLng; getNorthEast(): KakaoLatLng }
+// 점들을 넣어 가며 넓히는 범위. 지도를 그 범위가 다 보이게 맞출 때 쓴다 (setBounds)
+export interface KakaoLatLngBounds { extend(latlng: KakaoLatLng): void }
 export interface KakaoMap {
   getBounds(): KakaoBounds;
   setCenter(latlng: KakaoLatLng): void;
+  setBounds(bounds: KakaoLatLngBounds, paddingTop?: number, paddingRight?: number, paddingBottom?: number, paddingLeft?: number): void;
   getLevel(): number;
   addControl(control: unknown, position: unknown): void;
   relayout(): void;
@@ -31,6 +34,7 @@ export interface KakaoSdk {
   maps: {
     load(cb: () => void): void;
     LatLng: new (lat: number, lng: number) => KakaoLatLng;
+    LatLngBounds: new () => KakaoLatLngBounds;
     Map: new (el: HTMLElement, opts: { center: KakaoLatLng; level: number }) => KakaoMap;
     // 화면 픽셀 크기가 고정된 HTML 요소를 좌표에 붙인다. 나무 점에 쓴다.
     CustomOverlay: new (opts: { position: KakaoLatLng; content: HTMLElement; xAnchor?: number; yAnchor?: number; zIndex?: number; clickable?: boolean }) => KakaoOverlay;

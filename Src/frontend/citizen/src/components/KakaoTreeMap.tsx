@@ -8,6 +8,7 @@ import { loadKakao, type KakaoMap, type KakaoOverlay, type KakaoSdk } from "../l
 
 // 내 위치: 위도·경도와, 브라우저가 알려 준 오차 반경(m). 오차가 있으면 실제 크기의 원으로 그린다
 export type MyLocation = { lat: number; lng: number; accuracy?: number };
+const FIT_PADDING = 48; // 내 나무에 맞출 때 지도 가장자리와 띄울 px (점이 끝에 붙지 않게)
 const ACCURACY_COLOR = "#4f7fbf"; // styles/tokens.css 의 --cold (카카오 원은 CSS 변수를 못 읽는다)
 
 // 내 위치 점과 오차 원을 (다시) 그린다. 이동(flyTo)과 점만 찍기(me)가 같이 쓴다
@@ -40,9 +41,10 @@ interface Props {
   flyTo?: MyLocation | null; // 바뀌면 그 위치로 이동하고 내 위치(오차 원 포함)를 그린다
   kindOf?: (tree: Tree) => string; // 나무 점에 붙일 종류 이름 (CSS 클래스 tree-dot--종류). 없으면 모두 같은 점
   me?: MyLocation | null; // 지도를 옮기지 않고 내 위치 점(오차 원 포함)만 그린다 (내 나무 찾아가기에서 걸어가며 갱신)
+  fitTo?: readonly { lat: number; lng: number }[] | null; // 바뀌면 이 점들이 모두 보이게 지도를 맞춘다 (내 나무로)
 }
 
-export default function KakaoTreeMap({ appKey, center, level, trees, selectedId, onSelect, onBoundsChange, flyTo, kindOf, me }: Props) {
+export default function KakaoTreeMap({ appKey, center, level, trees, selectedId, onSelect, onBoundsChange, flyTo, kindOf, me, fitTo }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const sdkRef = useRef<KakaoSdk | null>(null);
   const mapRef = useRef<KakaoMap | null>(null);
@@ -114,6 +116,19 @@ export default function KakaoTreeMap({ appKey, center, level, trees, selectedId,
     if (!sdk || !map || !flyTo) return;
     map.setCenter(drawMeDot(sdk, map, meOverlay, flyTo));
   }, [flyTo, ready]);
+
+  // 점들이 다 보이게 맞추기. 한 점이면 확대 단계는 그대로 두고 가운데로만 옮긴다
+  useEffect(() => {
+    const sdk = sdkRef.current, map = mapRef.current;
+    if (!sdk || !map || !fitTo || fitTo.length === 0) return;
+    if (fitTo.length === 1) {
+      map.setCenter(new sdk.maps.LatLng(fitTo[0].lat, fitTo[0].lng));
+      return;
+    }
+    const bounds = new sdk.maps.LatLngBounds();
+    for (const p of fitTo) bounds.extend(new sdk.maps.LatLng(p.lat, p.lng));
+    map.setBounds(bounds, FIT_PADDING, FIT_PADDING, FIT_PADDING, FIT_PADDING);
+  }, [fitTo, ready]);
 
   // 내 위치 점만 갱신 (지도는 그대로)
   useEffect(() => {

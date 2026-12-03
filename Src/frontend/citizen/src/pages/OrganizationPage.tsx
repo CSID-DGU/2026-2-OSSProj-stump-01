@@ -63,7 +63,14 @@ export default function OrganizationPage() {
     <div className="page org">
       {org ? (
         <>
-          <PageTitle title={org.name} description={`${org.role === 'admin' ? '단체 관리자' : '회원'} · 회원 ${org.memberCount}명`} />
+          <PageTitle title={org.name} />
+          {/* 내 역할(칩)과 단체 인원을 나눠, "회원 · 회원 6명"처럼 같은 말이 겹치지 않게 */}
+          <p className="body org-role">
+            <span className={org.role === 'admin' ? 'org-role__chip org-role__chip--admin' : 'org-role__chip'}>
+              내 역할 · {org.role === 'admin' ? '단체 관리자' : '회원'}
+            </span>
+            함께하는 회원 {org.memberCount}명
+          </p>
           {orgs.length > 1 && (
             <ChoiceGroup label="내 단체" options={orgs.map((o) => o.id)} selected={selectedId} onChange={(n) => n.length > 0 && setSelectedId(n)} format={(id) => orgs.find((o) => o.id === id)?.name ?? ''} />
           )}

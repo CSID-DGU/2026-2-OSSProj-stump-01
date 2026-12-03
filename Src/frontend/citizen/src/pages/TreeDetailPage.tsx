@@ -164,7 +164,7 @@ function TreeDetailView({ treeId }: { treeId: number }) {
             </button>
           </div>
 
-          {tab === 'story' && <StoryList entries={entries ?? []} />}
+          {tab === 'story' && <StoryList entries={entries ?? []} caregiver={caregiver} />}
           {tab === 'rings' && <TreeRingsPanel treeId={tree.id} stories={entries ?? EMPTY_STORIES} />}
           {tab === 'species' && <SpeciesCardView card={tree.speciesCard} species={tree.species} />}
 
@@ -172,7 +172,7 @@ function TreeDetailView({ treeId }: { treeId: number }) {
             {caregiver ? (
               <>
                 <Link className="tc-btn tc-btn--primary" to={`/trees/${tree.id}/story/new`}>
-                  이야기 덧붙이기
+                  {entries && entries.length === 0 ? '첫 이야기 쓰기' : '이야기 덧붙이기'}
                 </Link>
                 {/* 내 돌봄 기록 사진을 계절별로 (#47) */}
                 <Link className="tc-link tree-seasons-link" to={`/seasons?tree=${tree.id}`}>
@@ -193,9 +193,16 @@ function TreeDetailView({ treeId }: { treeId: number }) {
 }
 
 // 공동 이야기 목록 (공개 글, 오래된 순)
-function StoryList({ entries }: { entries: StoryEntry[] }) {
+function StoryList({ entries, caregiver }: { entries: StoryEntry[]; caregiver: boolean }) {
   if (entries.length === 0) {
-    return <p className="body tree-muted">아직 이 나무의 이야기가 없어요. 돌보미가 되면 첫 이야기를 남길 수 있어요.</p>
+    // 이미 돌보미면 "돌보미가 되면"이 아니라 첫 이야기를 권한다
+    return (
+      <p className="body tree-muted">
+        {caregiver
+          ? '아직 이 나무의 이야기가 없어요. 돌보며 본 것, 이 나무와 얽힌 기억으로 첫 이야기를 남겨 보세요.'
+          : '아직 이 나무의 이야기가 없어요. 돌보미가 되면 첫 이야기를 남길 수 있어요.'}
+      </p>
+    )
   }
   return (
     <ol className="tree-stories">
