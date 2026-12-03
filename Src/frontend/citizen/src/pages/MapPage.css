@@ -1,7 +1,22 @@
 /* #37 나무 지도. 색·간격은 styles/tokens.css 변수만 쓴다. */
 
 .map-page__head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
-.map-page__locate { flex: none; margin-top: var(--space-2); padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+/* 지도 이동 버튼: 손가락으로 누르기 쉽게 tap-target(44px) 높이 */
+.map-page__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.map-page__action {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.map-page__action--primary { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.map-page__action:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 .map-page__notice { margin: var(--space-3) 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
 .map-page__notice--error { color: var(--danger); }

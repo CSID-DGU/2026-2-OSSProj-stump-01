@@ -16,6 +16,7 @@ import { useAuth } from '../store/authStore'
 import './MapPage.css'
 
 const NO_TREES: ReadonlySet<number> = new Set()
+type Spot = { lat: number; lng: number }
 
 
 // 처음 보여 주는 범위: 중구 명동 일대 (가로·세로 약 700m). 이 크기면 나무가 2000그루를 넘지 않는다.
@@ -26,6 +27,17 @@ const TREE_LIMIT = 2000 // 한 번에 받는 나무 수. 백엔드 상한과 같
 const ZOOM_STEP = 1.6 // 임시 지도에서 확대·축소 한 단계의 배율
 const DISTRICT: string | undefined = '중구' // 시연 범위. 서울 전체로 넓히려면 undefined
 const LOW_ACCURACY_M = 50 // 내 위치 오차가 이보다 크면 "컴퓨터는 위치가 부정확해요" 안내를 붙인다
+
+// 점들이 모두 들어가는 범위 (임시 지도용). 처음 범위보다 작아지지 않게 하고, 가장자리에 여유를 둔다
+function bboxAround(spots: readonly Spot[]): Bbox {
+  const lngs = spots.map((s) => s.lng)
+  const lats = spots.map((s) => s.lat)
+  const cx = (Math.min(...lngs) + Math.max(...lngs)) / 2
+  const cy = (Math.min(...lats) + Math.max(...lats)) / 2
+  const w = Math.max((Math.max(...lngs) - Math.min(...lngs)) * 0.6, (DEFAULT_BBOX[2] - DEFAULT_BBOX[0]) / 2)
+  const h = Math.max((Math.max(...lats) - Math.min(...lats)) * 0.6, (DEFAULT_BBOX[3] - DEFAULT_BBOX[1]) / 2)
+  return [cx - w, cy - h, cx + w, cy + h]
+}
 
 export default function MapPage() {
   const [bbox, setBbox] = useState<Bbox>(DEFAULT_BBOX)
@@ -42,22 +54,39 @@ export default function MapPage() {
   // 내가 돌보는 나무 (#37 "돌보미 나무·내 나무 구분"). 로그인했을 때만 내 신청 현황으로 정한다
   const signedIn = useAuth().status === 'signed-in'
   const [myTreeIds, setMyTreeIds] = useState<ReadonlySet<number>>(NO_TREES)
+  const [mySpots, setMySpots] = useState<Spot[]>([]) // 내 나무 위치 ("내 나무로" 버튼)
+  const [fitTo, setFitTo] = useState<Spot[] | null>(null) // 바뀌면 지도를 이 점들이 다 보이게 맞춘다
   useEffect(() => {
     if (!signedIn) return
     let alive = true
     const today = todayKey()
     api
       .myApplications()
-      .then((r) => {
+      .then(async (r) => {
         if (!alive) return
-        const ids = r.applications.filter((a) => a.status === 'approved' && a.periodStart <= today && today <= a.periodEnd).map((a) => a.tree.id)
+        const ids = [...new Set(r.applications.filter((a) => a.status === 'approved' && a.periodStart <= today && today <= a.periodEnd).map((a) => a.tree.id))]
         setMyTreeIds(new Set(ids))
+        // 신청서에는 좌표가 없어 나무 상세에서 받는다. 돌보는 나무는 많아야 몇 그루다
+        const details = await Promise.all(ids.map((id) => api.tree(id).catch(() => null)))
+        if (!alive) return
+        const spots = details.flatMap((t) => (t ? [t.location] : []))
+        setMySpots(spots)
+        if (spots.length > 0) fitMap(spots) // 처음 열 때 내 나무가 화면 밖에 있지 않게
       })
       .catch(() => {}) // 못 받아도 지도는 그대로 보여 준다 (내 나무 구분만 빠짐)
     return () => {
       alive = false
     }
+    // fitMap 은 처음 한 번 맞출 때만 쓴다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signedIn])
+
+  // 점들이 다 보이게 지도를 옮긴다. 카카오맵은 fitTo 를 받아 스스로 옮기고, 임시 지도는 범위(bbox)를 직접 바꾼다
+  function fitMap(spots: Spot[]) {
+    setSelected(null)
+    setFitTo([...spots])
+    if (!useKakao) setBbox(bboxAround(spots))
+  }
   const mine = signedIn ? myTreeIds : NO_TREES
   const kindOf = useCallback((t: Tree): TreeKind => treeKind(t, mine), [mine])
   const kinds = countKinds(trees, mine)
@@ -128,7 +157,14 @@ export default function MapPage() {
     <div className="page map-page">
       <div className="map-page__head">
         <PageTitle title="나무 지도" description={DISTRICT ? `${DISTRICT} 가로수` : '서울 가로수'} />
-        <button type="button" className="tc-link map-page__locate" onClick={moveToMyLocation}>
+      </div>
+      <div className="map-page__actions">
+        {mySpots.length > 0 && (
+          <button type="button" className="map-page__action map-page__action--primary" onClick={() => fitMap(mySpots)}>
+            내 나무로
+          </button>
+        )}
+        <button type="button" className="map-page__action" onClick={moveToMyLocation}>
           현재 위치로
         </button>
       </div>
@@ -146,6 +182,7 @@ export default function MapPage() {
             setBbox(b)
           }}
           flyTo={flyTo}
+          fitTo={fitTo}
           kindOf={kindOf}
         />
       ) : (
