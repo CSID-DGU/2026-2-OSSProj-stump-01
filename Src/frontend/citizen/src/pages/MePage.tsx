@@ -65,7 +65,7 @@ export default function MePage() {
 
       <div className="page-bottom">
         <button
-          className="tc-link tc-link--muted auth-switch auth-logout"
+          className="tc-btn tc-btn--outline me-logout"
           type="button"
           onClick={() => {
             logout()
