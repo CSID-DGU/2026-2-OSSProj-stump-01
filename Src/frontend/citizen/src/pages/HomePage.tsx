@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageTitle from '../components/PageTitle'
+import SpeciesIcon from '../components/SpeciesIcon'
 import WeatherToday from '../components/WeatherToday'
 import { formatMinutes } from '../content/recordOptions'
 import { api, ApiError, type ApiRecord, type MyApplication } from '../lib/api'
@@ -126,19 +127,25 @@ export default function HomePage() {
               </Link>
             </div>
           ) : (
-            <div className="tc-rows">
+            <div className="menu">
               {trees.map((t) => {
                 const gap = t.lastActivityDate ? daysBetween(t.lastActivityDate, today) : null
                 const quiet = gap === null || gap >= QUIET_DAYS
                 let meta = '이번 달 기록 없음'
                 if (gap === 0) meta = '오늘 기록'
                 else if (gap !== null) meta = `${gap}일 전 기록`
+                // 줄 앞 잎 그림 + 아래 줄에 "누르면 이야기·나이테를 본다"는 안내
                 return (
-                  <Link key={t.id} className="tc-tree tc-row" to={`/trees/${t.id}`}>
-                    <span className="tc-tree__name">
-                      {t.name}
+                  <Link key={t.id} className="menu__item home-tree" to={`/trees/${t.id}`}>
+                    <span className="home-tree__body">
+                      <SpeciesIcon species={t.species} />
+                      <span className="home-tree__text">
+                        <span className="tc-tree__name">{t.name}</span>
+                        <span className="tc-tree__meta">
+                          <span className={quiet && gap !== 0 ? 'tc-tree__meta--danger' : undefined}>{meta}</span> · 이야기·나이테 보기
+                        </span>
+                      </span>
                     </span>
-                    <span className={quiet && gap !== 0 ? 'tc-tree__meta tc-tree__meta--danger' : 'tc-tree__meta'}>{meta}</span>
                   </Link>
                 )
               })}
