@@ -32,6 +32,7 @@ erDiagram
     monthly_reports ||--o| volunteer_hours : "승인 시 기록"
     records ||--o| reports : "신고 상세"
     records ||--o{ record_photos : "사진 (최대 3장)"
+    records ||--o{ record_sessions : "시간대 (최대 6개)"
     rental_items ||--o{ rentals : "지급한다"
     organizations ||--o{ organization_members : "소속"
     organizations ||--o{ organization_sections : "관심 구간"
@@ -105,7 +106,7 @@ erDiagram
         timestamptz recorded_at
         date activity_date "활동한 날"
         varchar activity_kind "한 일. 여러 개면 쉼표+공백으로 이음"
-        int duration_min "활동 시간(분)"
+        int duration_min "활동 시간(분). 시간대가 있으면 그 합"
         text memo
         varchar photo_url "첫 사진 (전체는 record_photos)"
         geography location "신고한 위치, Point (활동 기록은 저장 안 함)"
@@ -120,6 +121,13 @@ erDiagram
         text url "/uploads/파일이름"
         smallint position "1~3, 올린 순서"
         timestamptz created_at
+    }
+
+    record_sessions {
+        bigint record_id PK,FK
+        smallint position PK "1~6, 이른 시간대부터"
+        time start_time "한국 시간"
+        time end_time "start_time보다 늦다"
     }
 
     monthly_reports {
@@ -356,6 +364,14 @@ DB에는 영어 코드로 저장하고, 화면에는 한국어로 보여 준다.
 - `records.photo_url`에는 첫 사진을 계속 넣는다. 구청 신고 큐·보고서 검토가 그 칸을 읽기 때문이다.
 - 기록을 지우면 사진 행도 같이 지워진다(`ON DELETE CASCADE`). 파일 정리는 아직 없다.
 - '한 일'을 여러 개 고르면 `records.activity_kind`에 `, `로 이어 저장한다. 그래서 한 일 이름에는 쉼표를 쓸 수 없다.
+
+## 활동 시간대 `record_sessions` (마이그레이션 20261206120000_record_sessions, #198)
+
+- 활동 기록은 같은 사람·같은 나무·같은 날에 1건만 남긴다. 시민-BE(`citizen/records.ts`)가 저장 전에 확인하고 두 번째는 409로 막는다. 배포 DB에 이 규칙 전에 남은 같은 날 기록이 있어서 DB 유일 제약은 걸지 않았다.
+- 하루에 여러 번 나눠 돌봤으면 시간대(시작~끝)를 여러 개 적는다. `records.duration_min`은 시간대 길이의 합으로 서버가 채운다.
+- 자정을 넘는 시간대는 받지 않는다(`end_time > start_time`). 시간대끼리 겹치지 않는지, 아직 오지 않은 시각이 아닌지는 API가 검사한다.
+- 이 표가 생기기 전 기록과, 활동 시간(`durationMin`)만 보낸 기록은 시간대가 없다.
+- 월간 보고서 양식의 '시간대' 칸(`times`)에 `08:00~08:20, 18:00~18:10`처럼 들어간다.
 
 ## 가로수 원본 데이터 (#18)
 

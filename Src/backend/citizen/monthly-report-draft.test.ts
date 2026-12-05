@@ -9,6 +9,7 @@ const rec = (over: Partial<DraftSource>): DraftSource => ({
   treeName: '은행나무, 명동길',
   agency: '중구',
   activityKinds: ['쓰레기 줍기'],
+  times: '',
   minutes: 30,
   photoCount: 0,
   memo: null,
@@ -36,13 +37,16 @@ describe('buildDraft', () => {
   });
 
   it('줄마다 양식 항목 순서대로 칸을 채운다', () => {
-    const draft = buildDraft([rec({ activityKinds: ['쓰레기 줍기', '보호틀 정리'], photoCount: 2, memo: '낙엽' })]);
+    const draft = buildDraft([
+      rec({ activityKinds: ['쓰레기 줍기', '보호틀 정리'], times: '08:00~08:20, 18:00~18:10', photoCount: 2, memo: '낙엽' }),
+    ]);
 
-    expect(draft.fields.map((f) => f.key)).toEqual(['date', 'treeName', 'activities', 'minutes', 'photoCount', 'note']);
+    expect(draft.fields.map((f) => f.key)).toEqual(['date', 'treeName', 'activities', 'times', 'minutes', 'photoCount', 'note']);
     expect(draft.rows[0]!.values).toEqual({
       date: '2026-11-03',
       treeName: '은행나무, 명동길',
       activities: '쓰레기 줍기, 보호틀 정리',
+      times: '08:00~08:20, 18:00~18:10',
       minutes: 30,
       photoCount: 2,
       note: '낙엽',

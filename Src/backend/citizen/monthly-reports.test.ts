@@ -61,7 +61,12 @@ describe('GET /monthly-reports/dates', () => {
 describe('GET /monthly-reports/draft', () => {
   it('고른 날짜의 안 넣은 기록을 양식 순서로 채우고 시간을 더한다', async () => {
     await addActivity({ date: '2026-11-05', treeId: treeA, minutes: 20 });
-    await addActivity({ date: '2026-11-03', treeId: treeA, minutes: 30, kinds: '쓰레기 줍기, 보호틀 정리' });
+    const third = await addActivity({ date: '2026-11-03', treeId: treeA, minutes: 30, kinds: '쓰레기 줍기, 보호틀 정리' });
+    // 시간대(#198): 두 번 나눠 돌본 날
+    await getPool().query(
+      `INSERT INTO record_sessions (record_id, position, start_time, end_time) VALUES ($1, 1, '08:00', '08:20'), ($1, 2, '18:00', '18:10')`,
+      [third],
+    );
     await addActivity({ date: '2026-11-04', minutes: 99 }); // 고르지 않은 날
     await getPool().query('SELECT assign_tree_codes()'); // 나무 이름의 번호를 매긴다
 
@@ -71,8 +76,14 @@ describe('GET /monthly-reports/draft', () => {
     expect(res.body.totalMinutes).toBe(50);
     expect(res.body.dates).toEqual(['2026-11-03', '2026-11-05']);
     expect(res.body.agencies).toEqual(['중구']);
-    expect(res.body.fields.map((f: { label: string }) => f.label)).toEqual(['날짜', '나무', '한 일', '활동 시간', '사진', '메모']);
-    expect(res.body.rows[0].values).toMatchObject({ date: '2026-11-03', activities: '쓰레기 줍기, 보호틀 정리', minutes: 30 });
+    expect(res.body.fields.map((f: { label: string }) => f.label)).toEqual(['날짜', '나무', '한 일', '시간대', '활동 시간', '사진', '메모']);
+    expect(res.body.rows[0].values).toMatchObject({
+      date: '2026-11-03',
+      activities: '쓰레기 줍기, 보호틀 정리',
+      times: '08:00~08:20, 18:00~18:10',
+      minutes: 30,
+    });
+    expect(res.body.rows[1].values.times).toBe(''); // 시간대 없이 남긴 기록
     expect(res.body.rows[0].values.treeName).toMatch(/^은행나무, 명동길 \d+번$/); // 나무 상세와 같은 이름
   });
 

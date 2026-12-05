@@ -4,6 +4,7 @@ import MonthRing from '../components/MonthRing'
 import InstallHint from '../components/InstallHint'
 import { daysInThisMonth, todayKey } from '../lib/date'
 import { formatMinutes, reportLabel } from '../content/recordOptions'
+import { formatSessions } from '../lib/timeSessions'
 import { photoUrl, type ApiRecord, type RecordReward } from '../lib/api'
 
 type RecordSavedProps = {
@@ -49,6 +50,12 @@ export default function RecordSaved({ record, treeName, agency, daysBefore, days
                 <span>활동 시간</span>
                 <span className="tc-row__value">{formatMinutes(record.durationMin ?? 0)}</span>
               </div>
+              {record.sessions.length > 0 && (
+                <div className="tc-row">
+                  <span>시간대</span>
+                  <span className="tc-row__value">{formatSessions(record.sessions)}</span>
+                </div>
+              )}
               <div className="tc-row">
                 <span>사진</span>
                 <span className="tc-row__value">{record.photos.length > 0 ? `${record.photos.length}장` : '없음'}</span>

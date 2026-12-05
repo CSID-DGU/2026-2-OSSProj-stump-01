@@ -1,10 +1,11 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { closePool, getPool } from '../common/db.js';
 import { createApplication, createTree, createUser, resetData } from '../test/fixtures.js';
+import { recordDeps } from './records.js';
 
 const api = createApp();
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -131,7 +132,10 @@ describe('POST /records (type=activity)', () => {
     const fifth = await submit(activity(), [photo()]);
     expect(fifth.body.reward).toMatchObject({ stamps: 5, newBadges: [{ code: 'caregiver_5', stamps: 5 }] });
 
-    const sixth = await submit(activity(), [photo()]);
+    // 같은 나무는 하루 1건이라(#198) 여섯 번째는 다른 나무에 남긴다
+    const otherTree = await createTree({ agency: '중구' });
+    await approveCaregiver(me.id, otherTree);
+    const sixth = await submit(activity({ treeId: String(otherTree) }), [photo()]);
     expect(sixth.body.reward).toMatchObject({ stamps: 6, newBadges: [] });
     const { rows } = await getPool().query('SELECT badge_code FROM user_badges WHERE user_id = $1', [me.id]);
     expect(rows).toEqual([{ badge_code: 'caregiver_5' }]);
@@ -266,6 +270,91 @@ describe('POST /records (type=activity)', () => {
   it('토큰 없으면 401', async () => {
     const res = await request(api).post('/records').field('type', 'activity');
     expect(res.status).toBe(401);
+  });
+});
+
+describe('POST /records 하루 1건·시간대 (#198)', () => {
+  // 오늘(한국 시간) 오후 6시 반으로 고정해 "아직 오지 않은 시간대"를 확인한다
+  const sixThirtyToday = () => new Date(`${seoulDate(0)}T18:30:00+09:00`);
+  beforeEach(() => {
+    recordDeps.now = sixThirtyToday;
+  });
+  afterEach(() => {
+    recordDeps.now = () => new Date();
+  });
+
+  it('시간대를 여러 개 보내면 이른 것부터 저장하고, 활동 시간은 시간대 길이의 합이다', async () => {
+    await approveCaregiver(me.id, tree);
+
+    const res = await submit({ ...activity({ sessions: ['18:00-18:30', '08:00-08:20'] }), durationMin: [] }, [photo()]);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      durationMin: 20 + 30,
+      sessions: [
+        { start: '08:00', end: '08:20' },
+        { start: '18:00', end: '18:30' },
+      ],
+    });
+    const mine = await request(api).get('/records/me').set(auth(me.token));
+    expect(mine.body.records[0].sessions).toEqual(res.body.sessions);
+  });
+
+  it('활동 시간만 보내는 이전 화면의 요청도 받고, 시간대는 빈 배열이다', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await submit(activity(), [photo()]);
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ durationMin: 30, sessions: [] });
+  });
+
+  it('같은 나무에 같은 날 두 번째 활동 기록은 409 ALREADY_RECORDED 이고 저장하지 않는다', async () => {
+    await approveCaregiver(me.id, tree);
+    expect((await submit(activity(), [photo()])).status).toBe(201);
+
+    const res = await submit(activity(), [photo()]);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ALREADY_RECORDED');
+    expect(await countRecords(me.id)).toBe(1);
+  });
+
+  it('다른 나무, 다른 날, 신고는 하루 1건에 걸리지 않는다', async () => {
+    const otherTree = await createTree({ agency: '중구' });
+    await approveCaregiver(me.id, tree);
+    await approveCaregiver(me.id, otherTree);
+    await getPool().query(`INSERT INTO records (tree_id, user_id, type, activity_date, duration_min) VALUES ($1, $2, 'activity', $3, 30)`, [
+      tree,
+      me.id,
+      seoulDate(-1),
+    ]);
+
+    expect((await submit(activity(), [photo()])).status).toBe(201);
+    expect((await submit(activity({ treeId: String(otherTree) }), [photo()])).status).toBe(201);
+    expect((await submit(report(), [photo()])).status).toBe(201);
+  });
+
+  it('아직 오지 않은 시간대는 400 SESSION_IN_FUTURE (5분 차이는 받는다)', async () => {
+    await approveCaregiver(me.id, tree);
+    const late = await submit({ ...activity({ sessions: '18:00-19:00' }), durationMin: [] }, [photo()]);
+    expect(late.status).toBe(400);
+    expect(late.body.error.code).toBe('SESSION_IN_FUTURE');
+
+    const nearNow = await submit({ ...activity({ sessions: '18:00-18:35' }), durationMin: [] }, [photo()]);
+    expect(nearNow.status).toBe(201);
+  });
+
+  it.each<[string, Fields]>([
+    ['시간대 형식이 틀리면', { sessions: '8시-9시' }],
+    ['끝이 시작보다 이르면', { sessions: '09:00-08:00' }],
+    ['시간대가 겹치면', { sessions: ['08:00-09:00', '08:30-09:30'] }],
+    ['시간대가 7개면', { sessions: ['01:00-01:10', '02:00-02:10', '03:00-03:10', '04:00-04:10', '05:00-05:10', '06:00-06:10', '07:00-07:10'] }],
+    ['시간대와 활동 시간을 둘 다 보내면', { sessions: '08:00-08:30', durationMin: '30' }],
+    ['둘 다 안 보내면', { durationMin: [] }],
+  ])('%s 400', async (_, over) => {
+    await approveCaregiver(me.id, tree);
+    const res = await submit({ ...activity({ durationMin: [] }), ...over }, [photo()]);
+    expect(res.status).toBe(400);
+    expect(res.body.error.issues.map((i: { path: string[] }) => i.path[0])).toEqual(['sessions']);
   });
 });
 

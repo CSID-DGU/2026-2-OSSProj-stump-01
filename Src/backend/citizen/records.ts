@@ -3,6 +3,9 @@
 //   월간 보고서(#62)가 이 기록을 모은다.
 //   기록 검증(#13, Src/용어.md): 보낸 내 위치가 나무에서 LOCATION_CHECK_DISTANCE_M 안이고 위치 오차가 MAX_LOCATION_ACCURACY_M 이하면 '위치 확인'(location),
 //   아니면 사진이 꼭 있어야 하고 '사진 확인'(photo)으로 남긴다. 확인에 쓴 내 위치 좌표는 저장하지 않는다(필요한 것만 받는다).
+//   하루 1건(#198): 같은 사람·같은 나무·같은 날 활동 기록은 하나만 남긴다(나이테 두께를 부풀리지 않게, 월간 보고서도 날짜 단위).
+//   하루에 여러 번 나눠 돌봤으면 시간대(sessions, "08:00-08:20")를 여러 개 보내고, 활동 시간은 시간대 길이의 합으로 정한다.
+//   시간대 없이 활동 시간(durationMin)만 보내는 이전 화면의 요청도 받는다.
 // - 이상 신고(type=report): 로그인한 시민이면 누구나 한다. '확인 필요'(pending)로 그 나무 관리청의 신고 처리 큐에 들어간다.
 //   공개 게시판처럼 보여 주지 않고, 상태 변경·조치 완료 알림은 구청-BE가 한다(CLAUDE.md 경계 규칙).
 // 사진은 multipart/form-data 의 photos 칸으로 3장까지 받는다(common/uploads.ts).
@@ -19,6 +22,8 @@ import { awardStamps, THANKS_MESSAGE, type BadgeView } from './rewards.js';
 const MAX_ACTIVITY_KINDS = 5; // 한 기록의 '한 일' 개수
 const ACTIVITY_KIND_MAX_LENGTH = 30;
 const MAX_DURATION_MIN = 600; // 하루 활동 시간 상한 (10시간)
+const MAX_SESSIONS = 6; // 한 기록에 적을 수 있는 시간대 수 (db record_sessions.position 과 같다)
+const SESSION_FUTURE_TOLERANCE_MIN = 5; // 시간대 끝이 지금보다 이만큼 늦어도 받는다(휴대폰 시계 차이)
 const MEMO_MAX_LENGTH = 200; // 짧은 글 (시민 웹 NOTE_MAX_LENGTH 와 같다)
 const KIND_SEPARATOR = ', '; // '한 일' 여러 개를 records.activity_kind 한 칸에 이어 저장한다
 const TIME_ZONE = 'Asia/Seoul'; // 활동일·"이번 달"은 한국 시간 달력 기준
@@ -36,10 +41,29 @@ const URGENCY_BY_CATEGORY = {
 type ReportCategory = keyof typeof URGENCY_BY_CATEGORY;
 const REPORT_CATEGORIES = Object.keys(URGENCY_BY_CATEGORY) as [ReportCategory, ...ReportCategory[]];
 
+// 지금 시각. 테스트가 "아직 오지 않은 시간대" 판정을 고정된 시각으로 확인하려고 바꿔 끼운다
+export const recordDeps = { now: () => new Date() };
+
 /** 오늘 날짜(한국 시간) 'YYYY-MM-DD' */
 function seoulToday(): string {
-  return new Date().toLocaleDateString('sv-SE', { timeZone: TIME_ZONE });
+  return recordDeps.now().toLocaleDateString('sv-SE', { timeZone: TIME_ZONE });
 }
+
+/** 지금 시각(한국 시간)을 자정부터 센 분 */
+function seoulMinuteOfDay(): number {
+  const [h, m] = recordDeps
+    .now()
+    .toLocaleTimeString('en-GB', { timeZone: TIME_ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
+    .split(':')
+    .map(Number);
+  return h! * 60 + m!;
+}
+
+// 시간대 "08:00-08:20" → 자정부터 센 분. 자정을 넘는 시간대는 받지 않는다(끝이 시작보다 늦어야 한다)
+const SESSION_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$/;
+type Session = { start: number; end: number };
+const toHhmm = (minuteOfDay: number) =>
+  `${String(Math.floor(minuteOfDay / 60)).padStart(2, '0')}:${String(minuteOfDay % 60).padStart(2, '0')}`;
 
 // ── 요청 형식 (multipart 라 숫자도 글자로 온다) ──
 const memo = z
@@ -77,12 +101,39 @@ const activityBody = z
         .min(1)
         .max(MAX_ACTIVITY_KINDS),
     ),
-    durationMin: z.coerce.number().int().min(1).max(MAX_DURATION_MIN),
+    // 시간대 "HH:MM-HH:MM" 여러 개 (#198). 이른 시간대부터 정렬해 둔다
+    sessions: z
+      .preprocess(
+        (v) => (typeof v === 'string' ? [v] : v),
+        z
+          .array(
+            z
+              .string()
+              .regex(SESSION_PATTERN, '시간대는 HH:MM-HH:MM 형식이다.')
+              .transform((s): Session => {
+                const [, sh, sm, eh, em] = SESSION_PATTERN.exec(s)!;
+                return { start: Number(sh) * 60 + Number(sm), end: Number(eh) * 60 + Number(em) };
+              })
+              .refine((s) => s.end > s.start, '시간대의 끝이 시작보다 늦어야 한다.'),
+          )
+          .min(1)
+          .max(MAX_SESSIONS),
+      )
+      .transform((list) => [...list].sort((a, b) => a.start - b.start))
+      .refine((list) => list.every((s, i) => i === 0 || s.start >= list[i - 1]!.end), '시간대가 서로 겹친다.')
+      .refine((list) => list.reduce((sum, s) => sum + s.end - s.start, 0) <= MAX_DURATION_MIN, `시간대 합이 ${MAX_DURATION_MIN}분을 넘는다.`)
+      .optional(),
+    // 시간대 없이 활동 시간만 보내는 이전 화면의 요청
+    durationMin: z.coerce.number().int().min(1).max(MAX_DURATION_MIN).optional(),
     memo,
     ...latLng, // 기록할 때 내 위치 → 나무 근처인지 확인하는 데만 쓰고 저장하지 않는다
     accuracy: z.coerce.number().min(0).max(100_000).optional(), // 휴대폰이 알려 준 위치 오차 반경(m, 선택)
   })
-  .refine(bothOrNeither, bothOrNeitherIssue);
+  .refine(bothOrNeither, bothOrNeitherIssue)
+  .refine((b) => (b.sessions === undefined) !== (b.durationMin === undefined), {
+    path: ['sessions'],
+    message: '시간대(sessions)와 활동 시간(durationMin) 중 하나만 보낸다.',
+  });
 
 const reportBody = z
   .object({
@@ -114,6 +165,7 @@ export type RecordView = {
   activityDate: string | null; // 활동 기록만
   activityKinds: string[]; // 한 일 (활동 기록만, 신고는 빈 배열)
   durationMin: number | null;
+  sessions: { start: string; end: string }[]; // 활동 시간대 'HH:MM' (#198). 이른 것부터. 시간대 없이 남긴 기록·신고는 빈 배열
   memo: string | null;
   photos: string[]; // /uploads/... 올린 순서대로
   location: { lat: number; lng: number } | null; // 신고한 위치 (활동 기록은 위치를 저장하지 않아 늘 null)
@@ -133,6 +185,9 @@ const SELECT_MY_RECORD = `
   SELECT r.id, r.type, r.recorded_at, r.activity_date, r.activity_kind, r.duration_min, r.memo, r.monthly_report_id, r.verification,
          ST_Y(r.location::geometry) AS lat, ST_X(r.location::geometry) AS lng,
          (SELECT coalesce(json_agg(p.url ORDER BY p.position), '[]'::json) FROM record_photos p WHERE p.record_id = r.id) AS photos,
+         (SELECT coalesce(json_agg(json_build_object('start', to_char(s.start_time, 'HH24:MI'), 'end', to_char(s.end_time, 'HH24:MI'))
+                                   ORDER BY s.position), '[]'::json)
+            FROM record_sessions s WHERE s.record_id = r.id) AS sessions,
          rp.category, rp.urgency, rp.status AS report_status,
          t.id AS tree_id, t.code, ${treeNameSql('t')} AS tree_name, t.species, t.district, t.dong, t.road_name
   FROM records r
@@ -153,6 +208,7 @@ type RecordRow = {
   lat: number | null;
   lng: number | null;
   photos: string[];
+  sessions: { start: string; end: string }[];
   category: ReportCategory | null;
   urgency: 'low' | 'high' | null;
   report_status: ReportStatus | null;
@@ -173,6 +229,7 @@ function toView(r: RecordRow): RecordView {
     activityDate: r.activity_date,
     activityKinds: r.activity_kind ? r.activity_kind.split(KIND_SEPARATOR) : [],
     durationMin: r.duration_min,
+    sessions: r.sessions,
     memo: r.memo,
     photos: r.photos,
     location: r.lat === null || r.lng === null ? null : { lat: r.lat, lng: r.lng },
@@ -200,12 +257,27 @@ recordsRouter.post('/', photoUpload(), async (req, res) => {
       let reward: RecordReward | null = null;
       if (body.type === 'activity') {
         const today = seoulToday();
+        // 신청서 줄을 잠가, 같은 사람이 같은 나무에 동시에 두 번 저장해도(버튼 두 번 누름) 하루 1건 확인이 차례로 돈다
         const { rowCount } = await db.query(
           `SELECT 1 FROM caregiver_applications
-           WHERE user_id = $1 AND tree_id = $2 AND status = 'approved' AND $3::date BETWEEN period_start AND period_end`,
+           WHERE user_id = $1 AND tree_id = $2 AND status = 'approved' AND $3::date BETWEEN period_start AND period_end
+           FOR UPDATE`,
           [userId, body.treeId, today],
         );
         if (!rowCount) throw new HttpError(403, 'FORBIDDEN', '이 나무의 승인된 돌보미만 활동 기간 안에 기록할 수 있다.');
+
+        // 하루 1건 (#198)
+        const { rowCount: already } = await db.query(
+          `SELECT 1 FROM records WHERE user_id = $1 AND tree_id = $2 AND type = 'activity' AND activity_date = $3`,
+          [userId, body.treeId, today],
+        );
+        if (already) throw new HttpError(409, 'ALREADY_RECORDED', '오늘 이 나무의 활동은 이미 기록했다. 활동 기록은 나무마다 하루 1건이다.');
+
+        // 아직 오지 않은 시간대는 받지 않는다
+        if (body.sessions && body.sessions.at(-1)!.end > seoulMinuteOfDay() + SESSION_FUTURE_TOLERANCE_MIN) {
+          throw new HttpError(400, 'SESSION_IN_FUTURE', '아직 오지 않은 시간대는 기록할 수 없다.');
+        }
+        const durationMin = body.sessions ? body.sessions.reduce((sum, s) => sum + s.end - s.start, 0) : body.durationMin!;
 
         // 기록 검증(#13): 나무 근처 위치가 확인되면 '위치 확인', 아니면 사진이 꼭 있어야 한다.
         // 위치 오차가 크면(실내·건물 사이 등) 가까워 보여도 믿지 않는다
@@ -226,9 +298,17 @@ recordsRouter.post('/', photoUpload(), async (req, res) => {
         const { rows } = await db.query<{ id: number }>(
           `INSERT INTO records (tree_id, user_id, type, activity_date, activity_kind, duration_min, memo, photo_url, verification)
            VALUES ($1, $2, 'activity', $3, $4, $5, $6, $7, $8) RETURNING id`,
-          [body.treeId, userId, today, body.activityKinds.join(KIND_SEPARATOR), body.durationMin, body.memo, photos[0] ?? null, verification],
+          [body.treeId, userId, today, body.activityKinds.join(KIND_SEPARATOR), durationMin, body.memo, photos[0] ?? null, verification],
         );
         id = rows[0]!.id;
+        for (const [i, s] of (body.sessions ?? []).entries()) {
+          await db.query('INSERT INTO record_sessions (record_id, position, start_time, end_time) VALUES ($1, $2, $3, $4)', [
+            id,
+            i + 1,
+            toHhmm(s.start),
+            toHhmm(s.end),
+          ]);
+        }
         // 같은 트랜잭션: 스탬프를 세고 5·10회 배지를 준다(#15)
         reward = { thanks: THANKS_MESSAGE, ...(await awardStamps(db, userId)) };
       } else {
