@@ -51,11 +51,12 @@ treeRingsRouter.get('/:id/rings', async (req, res) => {
        GROUP BY 1`,
       [WEATHER_REGION, year],
     ),
-    // 받은 돌봄: 구청이 승인한 보고서에 든 활동 기록 (그 나무의 모든 돌보미)
+    // 받은 돌봄: 그 나무의 모든 활동 기록 (그 나무의 모든 돌보미).
+    // 보고서 제출·구청 승인과 상관없이 기록을 남긴 날 바로 쌓인다. 승인은 봉사시간에만 건다.
     pool.query<{ month: number; minutes: number; count: number }>(
-      `SELECT extract(month FROM r.activity_date)::int AS month, sum(r.duration_min)::int AS minutes, count(*)::int AS count
-       FROM records r JOIN monthly_reports m ON m.id = r.monthly_report_id
-       WHERE r.tree_id = $1 AND r.type = 'activity' AND m.status = 'approved' AND ${IN_YEAR('r.activity_date')}
+      `SELECT extract(month FROM activity_date)::int AS month, sum(duration_min)::int AS minutes, count(*)::int AS count
+       FROM records
+       WHERE tree_id = $1 AND type = 'activity' AND ${IN_YEAR('activity_date')}
        GROUP BY 1`,
       [id, year],
     ),

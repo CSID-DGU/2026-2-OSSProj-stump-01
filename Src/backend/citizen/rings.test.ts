@@ -77,7 +77,7 @@ describe('GET /trees/:id/rings', () => {
     expect(month(res.body, 4)).toMatchObject({ rainMm: null, tempMaxAvg: null }); // 기상 자료가 없는 달
   });
 
-  it('돌봄 시간·횟수는 구청이 승인한 보고서의 기록만, 그 나무의 모든 돌보미 것을 더한다', async () => {
+  it('돌봄 시간·횟수는 보고서 제출·승인과 상관없이 그 나무의 모든 돌보미 활동 기록을 더한다', async () => {
     const tree = await createTree();
     const otherTree = await createTree();
     const [a, b, c] = [await createUser(), await createUser(), await createUser()];
@@ -90,7 +90,8 @@ describe('GET /trees/:id/rings', () => {
 
     const res = await rings(tree, 2026);
 
-    expect(month(res.body, 3)).toMatchObject({ careMinutes: 50 + 30, careCount: 3 });
+    // 승인 30+30+20, 검토 전 40, 보고서에 안 넣은 30. 다른 나무 기록은 빠진다
+    expect(month(res.body, 3)).toMatchObject({ careMinutes: 60 + 20 + 40 + 30, careCount: 5 });
   });
 
   it('활동한 날(점)은 승인 여부와 상관없이 그 나무의 활동 기록이 있는 날이다 (같은 날은 한 번)', async () => {

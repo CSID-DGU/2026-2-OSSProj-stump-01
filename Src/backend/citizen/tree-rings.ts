@@ -9,7 +9,7 @@ export type RingMonth = {
   rainMm: number | null; // 그 달 강수량 합계(mm). 기상 자료가 없는 달(아직 안 온 달 등)은 null
   tempMaxAvg: number | null; // 그 달 평균 최고기온(℃, 소수 첫째 자리). 자료가 없으면 null
   heatDays: number; // 폭염(일 최고기온 33℃ 이상)인 날 수
-  careMinutes: number; // 구청이 승인한 보고서에 든 활동 시간 합계(분). 그 나무의 모든 돌보미 것
+  careMinutes: number; // 활동 시간 합계(분). 보고서 제출·승인과 상관없이 그 나무의 모든 돌보미 것
   careCount: number; // 위 활동 기록 수
   activityDays: number[]; // 활동 기록이 있는 날(승인 여부 상관없음). 오름차순, 같은 날은 한 번
   stories: { id: number; day: number }[]; // 공개 이야기 글(별). 누르면 /story-entries/{id}
