@@ -1,0 +1,46 @@
+/* 활동 시간대 입력 (components/SessionsField, #198) */
+
+.sessions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.sessions__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sessions__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.sessions__time {
+  flex: 1;
+  font-size: 16px; /* 16px 밑이면 iOS 사파리가 입력할 때 화면을 확대한다 */
+}
+
+.sessions__dash {
+  color: var(--muted);
+}
+
+.sessions__remove {
+  flex-shrink: 0;
+  min-width: var(--tap-target);
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}

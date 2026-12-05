@@ -22,9 +22,6 @@ export function reportLabel(code: string): string {
   return REPORT_TYPES.find((t) => t.code === code)?.label ?? code
 }
 
-// 활동 시간 선택지 (분)
-export const DURATION_OPTIONS = [10, 20, 30, 60, 90, 120] as const
-
 // 짧은 글 최대 글자 수
 export const NOTE_MAX_LENGTH = 200
 

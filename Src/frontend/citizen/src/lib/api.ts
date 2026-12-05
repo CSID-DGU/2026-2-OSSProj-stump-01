@@ -383,6 +383,9 @@ export type TodayWeather = {
 }
 
 // ---- 타입 (openapi.yaml 의 Record) ----
+// 활동 시간대 'HH:MM' (한국 시간)
+export type TimeSession = { start: string; end: string }
+
 export type ApiRecord = {
   id: number
   type: 'activity' | 'report'
@@ -390,6 +393,7 @@ export type ApiRecord = {
   activityDate: string | null // 활동일 (활동 기록만)
   activityKinds: string[]
   durationMin: number | null
+  sessions: TimeSession[] // 활동 시간대 (#198). 이른 것부터. 시간대 없이 남긴 기록·신고는 빈 배열
   memo: string | null
   photos: string[]
   location: { lat: number; lng: number } | null
@@ -433,7 +437,7 @@ export function photoUrl(path: string): string {
 }
 
 // ---- 타입 (openapi.yaml 의 월간 보고서) ----
-export type ReportFieldKey = 'date' | 'treeName' | 'activities' | 'minutes' | 'photoCount' | 'note'
+export type ReportFieldKey = 'date' | 'treeName' | 'activities' | 'times' | 'minutes' | 'photoCount' | 'note'
 
 export type MonthlyReportDraft = {
   fields: { key: ReportFieldKey; label: string }[] // 구청 양식 칸 순서와 이름 (서버가 정한다)
@@ -463,7 +467,8 @@ export type MyMonthlyReport = {
 // lat·lng: 내 위치(선택). 활동 기록은 나무 근처인지 확인하는 데만 쓰고(#13, 저장 안 함), 신고는 구청이 현장을 찾도록 저장한다
 export type NewRecord =
   // accuracy: 휴대폰이 알려 준 위치 오차 반경(m). 30m보다 크면 서버가 위치 확인으로 치지 않는다
-  | { type: 'activity'; treeId: number; activityKinds: string[]; durationMin: number; memo: string; photos: File[]; lat?: number; lng?: number; accuracy?: number }
+  // sessions: 활동 시간대 여러 개 (#198). 활동 시간은 서버가 시간대 합으로 정한다
+  | { type: 'activity'; treeId: number; activityKinds: string[]; sessions: TimeSession[]; memo: string; photos: File[]; lat?: number; lng?: number; accuracy?: number }
   | { type: 'report'; treeId: number; category: string; memo: string; photos: File[]; lat?: number; lng?: number }
 
 function recordForm(input: NewRecord): FormData {
@@ -472,7 +477,7 @@ function recordForm(input: NewRecord): FormData {
   f.append('treeId', String(input.treeId))
   if (input.type === 'activity') {
     input.activityKinds.forEach((k) => f.append('activityKinds', k)) // 같은 이름으로 여러 번 (쉼표 불가)
-    f.append('durationMin', String(input.durationMin))
+    input.sessions.forEach((s) => f.append('sessions', `${s.start}-${s.end}`)) // 같은 이름으로 여러 번
     if (input.accuracy !== undefined) f.append('accuracy', String(input.accuracy))
   } else {
     f.append('category', input.category)

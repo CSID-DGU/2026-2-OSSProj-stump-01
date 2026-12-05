@@ -3,22 +3,22 @@ import { Link, useSearchParams } from 'react-router'
 import TopBar from '../components/TopBar'
 import ChoiceGroup from '../components/ChoiceGroup'
 import PhotoPicker, { type PickedPhoto } from '../components/PhotoPicker'
+import SessionsField from '../components/SessionsField'
 import RecordSaved from './RecordSaved'
 import {
   ACTIVITY_OPTIONS,
-  DURATION_OPTIONS,
   MAX_PHOTOS,
   NOTE_MAX_LENGTH,
   REPORT_TYPES,
-  formatMinutes,
   reportLabel,
   type ReportCategory,
 } from '../content/recordOptions'
-import { api, ApiError, type ApiRecord } from '../lib/api'
+import { api, ApiError, type ApiRecord, type TimeSession } from '../lib/api'
 import { formatKoreanDate, todayKey } from '../lib/date'
 import { formatDistance } from '../lib/geo'
 import { myActiveTrees } from '../lib/homeSummary'
 import { checkSite, LOCATION_CHECK_DISTANCE_M, MAX_LOCATION_ACCURACY_M } from '../lib/siteCheck'
+import { defaultSession, nowMinuteOfDay, sessionProblem, sortSessions } from '../lib/timeSessions'
 import './RecordNewPage.css'
 
 type Mode = 'activity' | 'report'
@@ -37,13 +37,15 @@ export default function RecordNewPage() {
   // 나무 목록과 이번 달 기록한 날 (저장 뒤 "이번 달 N일째" 계산용)
   const [trees, setTrees] = useState<TreeOption[] | null>(null)
   const [monthDays, setMonthDays] = useState<Set<string>>(new Set())
+  // 오늘 이미 활동을 기록한 나무 (나무마다 하루 1건, #198)
+  const [recordedToday, setRecordedToday] = useState<Set<number>>(new Set())
   const [loadError, setLoadError] = useState('')
 
   const [treeIds, setTreeIds] = useState<number[]>([])
   const [photos, setPhotos] = useState<PickedPhoto[]>([])
   const [note, setNote] = useState('')
   const [activities, setActivities] = useState<string[]>([])
-  const [minutes, setMinutes] = useState<number[]>([])
+  const [sessions, setSessions] = useState<TimeSession[]>(() => [defaultSession(nowMinuteOfDay())])
   const [reportType, setReportType] = useState<ReportCategory[]>([])
   const [location, setLocation] = useState<Located | null>(null)
   const [locating, setLocating] = useState(false)
@@ -75,6 +77,7 @@ export default function RecordNewPage() {
             : mine
         setTrees(list)
         setMonthDays(new Set(recs.records.filter((r) => r.type === 'activity' && r.activityDate).map((r) => r.activityDate as string)))
+        setRecordedToday(new Set(recs.records.filter((r) => r.type === 'activity' && r.activityDate === date).map((r) => r.tree.id)))
         const first = (urlTreeId && list.find((t) => t.id === urlTreeId)) || list.find((t) => t.mine) || list[0]
         if (first) setTreeIds([first.id])
       })
@@ -111,12 +114,14 @@ export default function RecordNewPage() {
   const tree = options.find((t) => t.id === treeIds[0])
   // 현장 확인 미리 보기: 나무까지 거리와 통과 여부 (최종 판정은 저장할 때 서버)
   const site = location && treeSpot && treeSpot.treeId === tree?.id ? checkSite(location, treeSpot) : null
+  const timeProblem = mode === 'activity' ? sessionProblem(sessions, nowMinuteOfDay()) : null
+  const alreadyToday = mode === 'activity' && !!tree && recordedToday.has(tree.id)
 
   const missing: string[] = []
   if (!tree) missing.push('나무')
   if (mode === 'activity') {
     if (activities.length === 0) missing.push('한 일')
-    if (minutes.length === 0) missing.push('활동 시간')
+    if (timeProblem) missing.push('활동 시간대')
     // 기록 검증(#13): 나무 근처 위치가 확인되지 않으면 사진이 필요하다
     if (photos.length === 0) {
       if (!location) missing.push('사진 또는 현장 위치')
@@ -158,7 +163,7 @@ export default function RecordNewPage() {
   }
 
   async function submit() {
-    if (missing.length > 0 || !tree || sending) return
+    if (missing.length > 0 || alreadyToday || !tree || sending) return
     setSending(true)
     setError('')
     try {
@@ -169,7 +174,7 @@ export default function RecordNewPage() {
               type: 'activity',
               treeId: tree.id,
               activityKinds: activities,
-              durationMin: minutes[0],
+              sessions: sortSessions(sessions),
               memo: note.trim(),
               photos: files,
               ...(location && { lat: location.lat, lng: location.lng, accuracy: location.accuracy }), // 나무 근처 확인에만 쓰고 서버가 저장하지 않는다
@@ -256,7 +261,17 @@ export default function RecordNewPage() {
               {mode === 'activity' ? (
                 <>
                   <ChoiceGroup label="한 일 (여러 개 고를 수 있어요)" options={ACTIVITY_OPTIONS} selected={activities} onChange={setActivities} multiple />
-                  <ChoiceGroup label="활동 시간" options={DURATION_OPTIONS} selected={minutes} onChange={setMinutes} format={formatMinutes} />
+                  {alreadyToday && (
+                    <p className="tc-field__error" role="alert">
+                      오늘 이 나무 기록은 이미 남겼어요. 기록은 나무마다 하루 한 번이에요. 다른 나무를 골라 주세요.
+                    </p>
+                  )}
+                  <SessionsField
+                    sessions={sessions}
+                    onChange={setSessions}
+                    onAdd={() => setSessions([...sessions, defaultSession(nowMinuteOfDay())])}
+                    problem={timeProblem}
+                  />
                   <div className="tc-field">
                     <span className="tc-field__label">현장 확인</span>
                     <div className="tc-rows">
@@ -350,7 +365,7 @@ export default function RecordNewPage() {
 
               <div className="page-bottom">
                 {missing.length > 0 && <p className="micro record-missing">아직 안 고른 것: {missing.join(', ')}</p>}
-                <button className="tc-btn tc-btn--primary" type="submit" disabled={missing.length > 0 || sending}>
+                <button className="tc-btn tc-btn--primary" type="submit" disabled={missing.length > 0 || alreadyToday || sending}>
                   {sending ? '올리는 중' : mode === 'activity' ? '기록 저장' : '신고 보내기'}
                 </button>
               </div>
@@ -367,6 +382,8 @@ function recordErrorMessage(err: unknown): string {
     if (err.status === 403) return '이 나무의 승인된 돌보미만 활동을 기록할 수 있어요. 활동 기간도 확인해 주세요.'
     if (err.status === 400 && err.code === 'UPLOAD_ERROR') return '사진을 올리지 못했어요. jpg·png·webp·heic 사진을 한 장 10MB 이하로 올려 주세요.'
     if (err.status === 400 && err.code === 'PHOTO_REQUIRED') return '나무 근처에서 위치가 확인되지 않았어요. 나무 사진을 한 장 이상 올려 주세요.'
+    if (err.status === 400 && err.code === 'SESSION_IN_FUTURE') return '아직 오지 않은 시각은 적을 수 없어요. 시간대를 다시 확인해 주세요.'
+    if (err.status === 409 && err.code === 'ALREADY_RECORDED') return '오늘 이 나무 기록은 이미 남겼어요. 기록은 나무마다 하루 한 번이에요.'
     if (err.status === 400) return '입력한 내용을 다시 확인해 주세요.'
     if (err.status === 0) return err.message
   }

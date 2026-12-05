@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageTitle from '../components/PageTitle'
 import { formatMinutes, reportLabel } from '../content/recordOptions'
+import { formatSessions } from '../lib/timeSessions'
 import { api, ApiError, type ApiRecord, type MyMonthlyReport } from '../lib/api'
 import { formatShortDate, toDateKey } from '../lib/date'
 import './ReportPages.css'
@@ -96,7 +97,7 @@ export default function RecordsPage() {
                       </span>
                       <span className="body">
                         {r.type === 'activity'
-                          ? `${r.activityKinds.join(', ')} · ${formatMinutes(r.durationMin ?? 0)}${r.photos.length ? ` · 사진 ${r.photos.length}장` : ''}`
+                          ? `${r.activityKinds.join(', ')} · ${r.sessions.length ? `${formatSessions(r.sessions)} (${formatMinutes(r.durationMin ?? 0)})` : formatMinutes(r.durationMin ?? 0)}${r.photos.length ? ` · 사진 ${r.photos.length}장` : ''}`
                           : `신고: ${reportLabel(r.report?.category ?? '')}`}
                       </span>
                     </div>
