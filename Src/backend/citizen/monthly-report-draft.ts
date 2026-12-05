@@ -10,6 +10,7 @@ export type DraftSource = {
   treeName: string; // "은행나무, 명동길"
   agency: string; // 나무의 관리청 = 보고서를 낼 곳
   activityKinds: string[];
+  times: string; // 시간대 "08:00~08:20, 18:00~18:30" (#198). 없으면 ''
   minutes: number;
   photoCount: number;
   memo: string | null;
@@ -39,6 +40,7 @@ export function buildDraft(records: DraftSource[]): ReportDraft {
       date: r.date,
       treeName: r.treeName,
       activities: r.activityKinds.join(KIND_JOINER),
+      times: r.times,
       minutes: r.minutes,
       photoCount: r.photoCount,
       note: r.memo ?? '',

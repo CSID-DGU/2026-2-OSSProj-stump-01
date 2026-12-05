@@ -98,10 +98,13 @@ async function unreportedRecords(db: Db, userId: number, dates: string[], lock =
     duration_min: number;
     memo: string | null;
     photo_count: number;
+    times: string;
   }>(
     `SELECT r.id, r.activity_date, r.tree_id, ${treeNameSql('t')} AS tree_name, t.agency,
             r.activity_kind, r.duration_min, r.memo,
-            (SELECT count(*) FROM record_photos p WHERE p.record_id = r.id) AS photo_count
+            (SELECT count(*) FROM record_photos p WHERE p.record_id = r.id) AS photo_count,
+            (SELECT coalesce(string_agg(to_char(s.start_time, 'HH24:MI') || '~' || to_char(s.end_time, 'HH24:MI'), ', ' ORDER BY s.position), '')
+               FROM record_sessions s WHERE s.record_id = r.id) AS times
      FROM records r JOIN trees t ON t.id = r.tree_id
      WHERE r.user_id = $1 AND r.type = 'activity' AND r.monthly_report_id IS NULL AND r.activity_date = ANY($2::date[])
      ${lock ? 'FOR UPDATE OF r' : ''}`,
@@ -114,6 +117,7 @@ async function unreportedRecords(db: Db, userId: number, dates: string[], lock =
     treeName: r.tree_name, // 나무 상세와 같은 이름 "은행나무, 소파로 3번"
     agency: r.agency,
     activityKinds: r.activity_kind ? r.activity_kind.split(KIND_SEPARATOR) : [],
+    times: r.times,
     minutes: r.duration_min,
     photoCount: r.photo_count,
     memo: r.memo,

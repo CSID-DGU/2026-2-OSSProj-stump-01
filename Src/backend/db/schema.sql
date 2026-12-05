@@ -355,6 +355,20 @@ ALTER TABLE public.record_photos ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTIT
 
 
 --
+-- Name: record_sessions; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.record_sessions (
+    record_id bigint NOT NULL,
+    "position" smallint NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    CONSTRAINT record_sessions_check CHECK ((end_time > start_time)),
+    CONSTRAINT record_sessions_position_check CHECK ((("position" >= 1) AND ("position" <= 6)))
+);
+
+
+--
 -- Name: records; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -884,6 +898,14 @@ ALTER TABLE ONLY public.record_photos
 
 
 --
+-- Name: record_sessions record_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_sessions
+    ADD CONSTRAINT record_sessions_pkey PRIMARY KEY (record_id, "position");
+
+
+--
 -- Name: records records_id_type_key; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1325,6 +1347,14 @@ ALTER TABLE ONLY public.record_photos
 
 
 --
+-- Name: record_sessions record_sessions_record_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.record_sessions
+    ADD CONSTRAINT record_sessions_record_id_fkey FOREIGN KEY (record_id) REFERENCES public.records(id) ON DELETE CASCADE;
+
+
+--
 -- Name: records records_monthly_report_fk; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1476,4 +1506,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261126190000'),
     ('20261128120000'),
     ('20261201170000'),
-    ('20261201190000');
+    ('20261201190000'),
+    ('20261206120000');
