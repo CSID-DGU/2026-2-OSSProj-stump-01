@@ -2443,7 +2443,7 @@ components:
         rainMm: { type: [number, 'null'], description: 그 달 강수량 합계(mm, 서울 ASOS). 기상 자료가 없는 달은 null }
         tempMaxAvg: { type: [number, 'null'], description: 그 달 평균 최고기온(℃, 소수 첫째 자리). 자료가 없으면 null }
         heatDays: { type: integer, description: 폭염(일 최고기온 33℃ 이상)인 날 수 }
-        careMinutes: { type: integer, description: 구청이 승인한 보고서에 든 활동 시간 합계(분). 그 나무의 모든 돌보미 것 }
+        careMinutes: { type: integer, description: 활동 시간 합계(분). 보고서 제출·승인과 상관없이 그 나무의 모든 돌보미 것 }
         careCount: { type: integer, description: 위 활동 기록 수 }
         activityDays: { type: array, items: { type: integer }, description: 활동 기록이 있는 날(승인 여부 상관없음). 오름차순 }
         stories:
