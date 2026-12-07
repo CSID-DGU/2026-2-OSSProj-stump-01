@@ -61,6 +61,7 @@ type ReportRecord = {
   memo: string | null;
   photoUrl: string | null;
   verification: string;
+  arrivedAt: string | null; // 그날 그 나무에서 돌보미가 위치를 확인한 시각(없으면 null)
   tree: { id: number; species: string; roadName: string | null; address: string | null };
 };
 
@@ -126,8 +127,9 @@ async function findReport(db: Db, agency: string, id: number): Promise<ReportSum
 async function findRecords(db: Db, reportId: number): Promise<ReportRecord[]> {
   const { rows } = await db.query(
     `SELECT r.id, r.activity_date, r.activity_kind, r.duration_min, r.memo, r.photo_url, r.verification,
-            t.id AS tree_id, t.species, t.road_name, t.address
+            t.id AS tree_id, t.species, t.road_name, t.address, ta.arrived_at
      FROM records r JOIN trees t ON t.id = r.tree_id
+     LEFT JOIN tree_arrivals ta ON ta.user_id = r.user_id AND ta.tree_id = r.tree_id AND ta.arrival_date = r.activity_date
      WHERE r.monthly_report_id = $1
      ORDER BY r.activity_date, r.recorded_at, r.id`,
     [reportId],
@@ -140,6 +142,7 @@ async function findRecords(db: Db, reportId: number): Promise<ReportRecord[]> {
     memo: r.memo,
     photoUrl: r.photo_url,
     verification: r.verification,
+    arrivedAt: r.arrived_at ? r.arrived_at.toISOString() : null,
     tree: { id: r.tree_id, species: r.species, roadName: r.road_name, address: r.address },
   }));
 }

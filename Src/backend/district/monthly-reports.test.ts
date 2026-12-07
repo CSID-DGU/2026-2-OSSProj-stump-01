@@ -75,6 +75,16 @@ describe('GET /admin/monthly-reports/:id', () => {
     expect(res.body.records[0]).toMatchObject({ activityKind: '주변 청소', durationMin: 30, tree: { id: tree, species: '은행나무' } });
   });
 
+  it('그날 그 나무의 도착 확인 시각을 기록마다 준다 (없으면 null)', async () => {
+    const id = await createMonthlyReport({ userId: caregiver.id, treeId: tree, dates: ['2026-11-03', '2026-11-05'] });
+    await getPool().query(
+      `INSERT INTO tree_arrivals (user_id, tree_id, arrival_date, arrived_at) VALUES ($1, $2, '2026-11-03', '2026-11-03T03:05:00Z')`,
+      [caregiver.id, tree],
+    );
+    const res = await request(api).get(`/admin/monthly-reports/${id}`).set(auth(officer.token));
+    expect(res.body.records.map((r: { arrivedAt: string | null }) => r.arrivedAt)).toEqual(['2026-11-03T03:05:00.000Z', null]);
+  });
+
   it('다른 관리청 보고서는 404', async () => {
     const id = await createMonthlyReport({ userId: caregiver.id, treeId: tree, agency: '종로구', dates: ['2026-11-03'] });
     const res = await request(api).get(`/admin/monthly-reports/${id}`).set(auth(officer.token));

@@ -33,6 +33,8 @@ erDiagram
     records ||--o| reports : "신고 상세"
     records ||--o{ record_photos : "사진 (최대 3장)"
     records ||--o{ record_sessions : "시간대 (최대 6개)"
+    users ||--o{ tree_arrivals : "도착 확인"
+    trees ||--o{ tree_arrivals : "도착 확인"
     rental_items ||--o{ rentals : "지급한다"
     organizations ||--o{ organization_members : "소속"
     organizations ||--o{ organization_sections : "관심 구간"
@@ -110,7 +112,7 @@ erDiagram
         text memo
         varchar photo_url "첫 사진 (전체는 record_photos)"
         geography location "신고한 위치, Point (활동 기록은 저장 안 함)"
-        varchar verification "기록 검증: none | location | photo"
+        varchar verification "기록 검증: none | location(사진+현장 확인) | photo(사진만, 위치 확인 안 됨)"
         bigint monthly_report_id FK "제출되면 채움"
         timestamptz created_at
     }
@@ -128,6 +130,13 @@ erDiagram
         smallint position PK "1~6, 이른 시간대부터"
         time start_time "한국 시간"
         time end_time "start_time보다 늦다"
+    }
+
+    tree_arrivals {
+        bigint user_id PK,FK
+        bigint tree_id PK,FK
+        date arrival_date PK "한국 시간"
+        timestamptz arrived_at "서버가 받은 첫 확인 시각"
     }
 
     monthly_reports {
@@ -317,7 +326,7 @@ DB에는 영어 코드로 저장하고, 화면에는 한국어로 보여 준다.
 - **받은 호응**: 로그인 없이 남기므로 `device_key`로 기기를 구분한다. 같은 기기는 글 하나에 하루 한 번만 남길 수 있게 `(story_entry_id, device_key, reacted_on)`에 유니크 제약을 건다. `reacted_on`은 한국 날짜 기준이다. 한 줄 응답은 80자까지다.
 - **단체 관리자**: `users.role`이 아니라 `organization_members.role = 'admin'`으로 판단한다. 단체 관리자도 자기 나무를 돌보는 돌보미다.
 - **위치**: `geography(Point, 4326)`을 쓴다. 위치 확인 거리는 `ST_DWithin`, 지도 범위 조회는 공간 인덱스(GiST)로 처리한다.
-- **기록 검증(#13)**: 활동 기록을 남길 때 보낸 내 위치가 나무에서 30m(`LOCATION_CHECK_DISTANCE_M`) 안이고 휴대폰 위치 오차가 30m(`MAX_LOCATION_ACCURACY_M`) 이하면 `verification = 'location'`, 아니면 사진이 꼭 있어야 하고 `'photo'`로 남긴다. 두 값은 `citizen/records.ts` 위쪽 상수이고 구청 확인 전 임시값(#59)이다. 확인에 쓴 내 위치 좌표는 저장하지 않는다(`records.location`은 신고만 채운다). `'none'`은 신고와 이 규칙 전에 남긴 기록이다.
+- **기록 검증(#13)**: 활동 기록을 남길 때 보낸 내 위치가 나무에서 30m(`LOCATION_CHECK_DISTANCE_M`) 안이고 휴대폰 위치 오차가 30m(`MAX_LOCATION_ACCURACY_M`) 이하면 `verification = 'location'`(현장 확인), 아니면 `'photo'`(위치 확인 안 됨)로 남긴다. 그날 그 나무에서 도착 확인(`tree_arrivals`)을 해 두었으면 위치 없이 기록해도 `'location'`이다. 사진은 어느 쪽이든 1장 이상 꼭 있어야 하고, 한 일 설명(`memo`)도 10자 이상 꼭 적는다. 두 값은 `citizen/records.ts` 위쪽 상수이고 구청 확인 전 임시값(#59)이다. 확인에 쓴 내 위치 좌표는 저장하지 않는다(`records.location`은 신고만 채운다). `'none'`은 신고와 이 규칙 전에 남긴 기록이다.
 - **관리청과 위치를 나눈다**: 가로수 데이터의 관리 주체(관리청)는 나무가 서 있는 자치구와 다를 수 있다(아래 "가로수 원본 데이터" 참고).
   - `agency`(관리청): 신청 심사·보고서 검토·물품·신고 배정과 구청 담당자 권한의 기준. 25개 자치구 + `서울시설공단` + `중부공원여가센터`.
   - `district`, `dong`(위치): 지도 필터와 동·노선 집계의 기준.
@@ -372,6 +381,14 @@ DB에는 영어 코드로 저장하고, 화면에는 한국어로 보여 준다.
 - 자정을 넘는 시간대는 받지 않는다(`end_time > start_time`). 시간대끼리 겹치지 않는지, 아직 오지 않은 시각이 아닌지는 API가 검사한다.
 - 이 표가 생기기 전 기록과, 활동 시간(`durationMin`)만 보낸 기록은 시간대가 없다.
 - 월간 보고서 양식의 '시간대' 칸(`times`)에 `08:00~08:20, 18:00~18:10`처럼 들어간다.
+
+## 도착 확인 `tree_arrivals` (마이그레이션 20261207120000_tree_arrivals)
+
+- 돌보미가 나무 앞에서 위치를 확인한 날이다. 시민 웹 홈의 '내 위치 확인하기'로 남긴다(`POST /records/arrivals/nearby`: 나무를 고르지 않고 지금 위치만 보내면 서버가 내 나무 중 30m 안의 나무를 찾는다).
+- 구청 검토 화면(`GET /admin/monthly-reports/:id`)의 기록마다 `arrivedAt`으로 확인 시각이 나간다.
+- 기록 검증과 같은 기준(나무 30m 안, 위치 오차 30m 이하)일 때만 남는다. 확인에 쓴 좌표는 저장하지 않고 서버가 받은 시각만 남긴다.
+- 사람·나무·날짜마다 1건이다. 같은 날 다시 눌러도 첫 시각을 그대로 둔다.
+- 같은 날 그 나무의 활동 기록은 위치 없이(집에서 나중에) 남겨도 `records.verification = 'location'`(현장 확인)이 된다. 다른 날·다른 나무의 도착 확인은 쓰지 않는다.
 
 ## 가로수 원본 데이터 (#18)
 

@@ -58,7 +58,7 @@ const activity = (over: Fields = {}): Fields => ({
   treeId: String(tree),
   activityKinds: ['쓰레기 줍기', '보호틀 정리'],
   durationMin: '30',
-  memo: '낙엽이 많았어요',
+  memo: '보호틀 안 낙엽을 치웠어요',
   ...over,
 });
 
@@ -100,10 +100,10 @@ describe('POST /records (type=activity)', () => {
       activityDate: seoulDate(0),
       activityKinds: ['쓰레기 줍기', '보호틀 정리'],
       durationMin: 30,
-      memo: '낙엽이 많았어요',
+      memo: '보호틀 안 낙엽을 치웠어요',
       monthlyReportId: null,
       report: null,
-      verification: 'photo', // 위치를 안 보냈으니 사진으로 확인한 기록
+      verification: 'photo', // 위치를 안 보냈으니 '위치 확인 안 됨'
       tree: { id: tree, name: '은행나무, 명동길' }, // 번호를 매기기 전이라 번호 없이
     });
     expect(res.body.photos).toHaveLength(2);
@@ -151,23 +151,27 @@ describe('POST /records (type=activity)', () => {
     expect(file.headers['content-type']).toContain('image/jpeg');
   });
 
-  it('나무 근처(30m 안) 위치가 확인되면 사진 없이도 기록한다 (위치 확인)', async () => {
+  it('나무 근처(30m 안) 위치가 확인되면 현장 확인(location)으로 남긴다', async () => {
     await approveCaregiver(me.id, tree);
-    const res = await submit(activity({ ...(await spotNearTree(tree, 20)), accuracy: '10' }));
+    const res = await submit(activity({ ...(await spotNearTree(tree, 20)), accuracy: '10' }), [photo()]);
     expect(res.status).toBe(201);
-    expect(res.body.photos).toEqual([]);
     expect(res.body.verification).toBe('location');
   });
 
-  it('휴대폰 위치 오차가 30m보다 크면 가까워도 위치 확인으로 치지 않는다 (사진 필요)', async () => {
+  it('나무 근처여도 사진이 없으면 400 PHOTO_REQUIRED 이고 저장하지 않는다', async () => {
     await approveCaregiver(me.id, tree);
-    const blurry = { ...(await spotNearTree(tree, 5)), accuracy: '45' };
-
-    const res = await submit(activity(blurry));
+    const res = await submit(activity({ ...(await spotNearTree(tree, 20)), accuracy: '10' }));
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('PHOTO_REQUIRED');
-    const withPhoto = await submit(activity(blurry), [photo()]);
-    expect(withPhoto.body.verification).toBe('photo');
+    expect(await countRecords(me.id)).toBe(0);
+  });
+
+  it('휴대폰 위치 오차가 30m보다 크면 가까워도 위치 확인 안 됨(photo)으로 저장한다', async () => {
+    await approveCaregiver(me.id, tree);
+    const blurry = { ...(await spotNearTree(tree, 5)), accuracy: '45' };
+    const res = await submit(activity(blurry), [photo()]);
+    expect(res.status).toBe(201);
+    expect(res.body.verification).toBe('photo');
   });
 
   it('위치를 안 보내면 사진이 있어야 한다: 없으면 400 PHOTO_REQUIRED 이고 저장하지 않는다 (#13)', async () => {
@@ -180,25 +184,16 @@ describe('POST /records (type=activity)', () => {
     expect(await countRecords(me.id)).toBe(0);
   });
 
-  it('위치가 나무에서 멀면(30m 밖) 사진이 있어야 하고, 사진이 있으면 사진 확인으로 남긴다', async () => {
+  it('위치가 나무에서 멀면(30m 밖) 저장은 하고 위치 확인 안 됨(photo)으로 남긴다 (나중에 집에서 기록)', async () => {
     await approveCaregiver(me.id, tree);
-    const far = await spotNearTree(tree, 40);
-
-    expect((await submit(activity(far))).status).toBe(400);
-    const withPhoto = await submit(activity(far), [photo()]);
-    expect(withPhoto.status).toBe(201);
-    expect(withPhoto.body.verification).toBe('photo');
-  });
-
-  it('위치가 확인되면 사진이 있어도 위치 확인으로 남긴다', async () => {
-    await approveCaregiver(me.id, tree);
-    const res = await submit(activity(await spotNearTree(tree)), [photo()]);
-    expect(res.body.verification).toBe('location');
+    const res = await submit(activity(await spotNearTree(tree, 40)), [photo()]);
+    expect(res.status).toBe(201);
+    expect(res.body.verification).toBe('photo');
   });
 
   it('활동 기록에는 내 위치 좌표를 저장하지 않는다 (확인 결과만 남긴다)', async () => {
     await approveCaregiver(me.id, tree);
-    const res = await submit(activity(await spotNearTree(tree)));
+    const res = await submit(activity(await spotNearTree(tree)), [photo()]);
 
     const { rows } = await getPool().query('SELECT location, verification FROM records WHERE id = $1', [res.body.id]);
     expect(rows[0]).toEqual({ location: null, verification: 'location' });
@@ -257,7 +252,10 @@ describe('POST /records (type=activity)', () => {
     ['한 일에 쉼표가 있으면', 'activityKinds', { activityKinds: ['청소, 물주기'] }],
     ['활동 시간이 0분이면', 'durationMin', { durationMin: '0' }],
     ['활동 시간이 숫자가 아니면', 'durationMin', { durationMin: '삼십' }],
-    ['짧은 글이 200자를 넘으면', 'memo', { memo: '가'.repeat(201) }],
+    ['한 일 설명이 200자를 넘으면', 'memo', { memo: '가'.repeat(201) }],
+    ['한 일 설명이 10자보다 짧으면', 'memo', { memo: '낙엽을 치웠어요' }],
+    ['한 일 설명이 공백뿐이면', 'memo', { memo: '            ' }],
+    ['한 일 설명을 안 보내면', 'memo', { memo: [] }],
   ])('%s 400', async (_, field, over) => {
     await approveCaregiver(me.id, tree);
     const fields = activity(over);
@@ -355,6 +353,79 @@ describe('POST /records 하루 1건·시간대 (#198)', () => {
     const res = await submit({ ...activity({ durationMin: [] }), ...over }, [photo()]);
     expect(res.status).toBe(400);
     expect(res.body.error.issues.map((i: { path: string[] }) => i.path[0])).toEqual(['sessions']);
+  });
+});
+
+describe('홈 위치 확인 POST /records/arrivals/nearby', () => {
+  const check = async (spot: Fields, accuracy = '10', token = me.token) =>
+    request(api).post('/records/arrivals/nearby').set(auth(token)).send({ ...spot, accuracy });
+
+  it('내 나무 30m 안이면 나무를 고르지 않아도 도착 확인이 남는다', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await check(await spotNearTree(tree, 10));
+    expect(res.status).toBe(200);
+    expect(res.body.result).toBe('confirmed');
+    expect(res.body.arrivals).toHaveLength(1);
+    expect(res.body.arrivals[0]).toMatchObject({ treeId: tree });
+    expect(res.body.nearest).toMatchObject({ treeId: tree, distanceM: 10 });
+
+    const today = await request(api).get('/records/arrivals/today').set(auth(me.token));
+    expect(today.body.arrivals.map((a: { treeId: number }) => a.treeId)).toEqual([tree]);
+    // 그날 위치 없이 기록해도 현장 확인
+    expect((await submit(activity(), [photo()])).body.verification).toBe('location');
+  });
+
+  it('같은 날 다시 눌러도 첫 확인 시각을 그대로 둔다', async () => {
+    await approveCaregiver(me.id, tree);
+    const first = await check(await spotNearTree(tree, 5));
+    const again = await check(await spotNearTree(tree, 8));
+    expect(again.body.arrivals[0].arrivedAt).toBe(first.body.arrivals[0].arrivedAt);
+  });
+
+  it('30m보다 멀면 far 와 가장 가까운 내 나무 거리를 알려 주고 남기지 않는다', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await check(await spotNearTree(tree, 100));
+    expect(res.body).toMatchObject({ result: 'far', arrivals: [], nearest: { treeId: tree, distanceM: 100 } });
+    expect((await request(api).get('/records/arrivals/today').set(auth(me.token))).body.arrivals).toEqual([]);
+  });
+
+  it('위치 오차가 30m보다 크면 blurry 이고 남기지 않는다', async () => {
+    await approveCaregiver(me.id, tree);
+    const res = await check(await spotNearTree(tree, 5), '45');
+    expect(res.body.result).toBe('blurry');
+    expect(res.body.arrivals).toEqual([]);
+  });
+
+  it('오늘 돌볼 나무가 없으면 no_trees (승인 전·활동 기간 밖·남의 나무)', async () => {
+    await createApplication({ userId: me.id, treeId: tree, status: 'pending' });
+    expect((await check(await spotNearTree(tree))).body).toMatchObject({ result: 'no_trees', nearest: null });
+    const other = await createUser();
+    await approveCaregiver(other.id, tree);
+    expect((await check(await spotNearTree(tree))).body.result).toBe('no_trees');
+  });
+
+  it('위치 오차를 안 보내면 400, 구청 담당자는 403, 토큰이 없으면 401', async () => {
+    await approveCaregiver(me.id, tree);
+    const noAccuracy = await request(api).post('/records/arrivals/nearby').set(auth(me.token)).send(await spotNearTree(tree));
+    expect(noAccuracy.status).toBe(400);
+    expect((await check(await spotNearTree(tree), '10', officer.token)).status).toBe(403);
+    expect((await request(api).post('/records/arrivals/nearby').send({})).status).toBe(401);
+  });
+
+  it('다른 나무의 도착 확인은 이 나무 기록에 쓰이지 않는다', async () => {
+    const otherTree = await createTree({ agency: '중구', lng: 126.99, lat: 37.57 }); // 이 나무에서 1km 넘게 떨어진 나무
+    await approveCaregiver(me.id, tree);
+    await approveCaregiver(me.id, otherTree);
+    await check(await spotNearTree(otherTree));
+    const res = await submit(activity(), [photo()]);
+    expect(res.body.verification).toBe('photo');
+  });
+
+  it('지난날의 도착 확인은 오늘 기록에 쓰이지 않는다', async () => {
+    await approveCaregiver(me.id, tree);
+    await getPool().query('INSERT INTO tree_arrivals (user_id, tree_id, arrival_date) VALUES ($1, $2, $3)', [me.id, tree, seoulDate(-1)]);
+    const res = await submit(activity(), [photo()]);
+    expect(res.body.verification).toBe('photo');
   });
 });
 

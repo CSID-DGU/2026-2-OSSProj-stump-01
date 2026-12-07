@@ -76,7 +76,7 @@ describe('GET /monthly-reports/draft', () => {
     expect(res.body.totalMinutes).toBe(50);
     expect(res.body.dates).toEqual(['2026-11-03', '2026-11-05']);
     expect(res.body.agencies).toEqual(['중구']);
-    expect(res.body.fields.map((f: { label: string }) => f.label)).toEqual(['날짜', '나무', '한 일', '시간대', '활동 시간', '사진', '메모']);
+    expect(res.body.fields.map((f: { label: string }) => f.label)).toEqual(['날짜', '나무', '한 일', '시간대', '활동 시간', '사진', '활동 내용']);
     expect(res.body.rows[0].values).toMatchObject({
       date: '2026-11-03',
       activities: '쓰레기 줍기, 보호틀 정리',

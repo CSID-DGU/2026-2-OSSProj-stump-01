@@ -12,7 +12,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate } from '../common/auth.js';
-import { getPool, withTransaction } from '../common/db.js';
+import { getPool, withTransaction, type Db } from '../common/db.js';
 import { HttpError, notFound } from '../common/errors.js';
 import { treeNameSql } from '../common/tree-name.js';
 import { photoUpload, photoUrl, removeUploadedFiles, uploadedFiles } from '../common/uploads.js';
@@ -25,10 +25,11 @@ const MAX_DURATION_MIN = 600; // 하루 활동 시간 상한 (10시간)
 const MAX_SESSIONS = 6; // 한 기록에 적을 수 있는 시간대 수 (db record_sessions.position 과 같다)
 const SESSION_FUTURE_TOLERANCE_MIN = 5; // 시간대 끝이 지금보다 이만큼 늦어도 받는다(휴대폰 시계 차이)
 const MEMO_MAX_LENGTH = 200; // 짧은 글 (시민 웹 NOTE_MAX_LENGTH 와 같다)
+const ACTIVITY_MEMO_MIN_LENGTH = 10; // 활동 기록의 '한 일 설명'은 꼭 적는다. 보고서 활동 내용에 들어간다 (시민 웹 NOTE_MIN_LENGTH 와 같다)
 const KIND_SEPARATOR = ', '; // '한 일' 여러 개를 records.activity_kind 한 칸에 이어 저장한다
 const TIME_ZONE = 'Asia/Seoul'; // 활동일·"이번 달"은 한국 시간 달력 기준
 const LOCATION_CHECK_DISTANCE_M = 30; // 위치 확인 거리: 내 위치가 나무에서 이 안이면 현장으로 본다 (임시값 #59)
-const MAX_LOCATION_ACCURACY_M = 30; // 휴대폰이 알려 준 위치 오차 반경이 이보다 크면 위치를 믿지 않는다(사진으로 확인) (임시값 #59)
+const MAX_LOCATION_ACCURACY_M = 30; // 휴대폰이 알려 준 위치 오차 반경이 이보다 크면 위치를 믿지 않는다(위치 확인 안 됨) (임시값 #59)
 
 // 신고 유형 → 긴급도. 시민이 고르지 않고 유형으로 정한다(db/ERD.md "신고 유형과 긴급도").
 const URGENCY_BY_CATEGORY = {
@@ -72,6 +73,8 @@ const memo = z
   .max(MEMO_MAX_LENGTH)
   .optional()
   .transform((v) => v || null);
+// 활동 기록의 한 일 설명: 필수, 앞뒤 공백을 뺀 10자 이상
+const activityMemo = z.string().trim().min(ACTIVITY_MEMO_MIN_LENGTH).max(MEMO_MAX_LENGTH);
 const treeId = z.coerce.number().int().positive();
 
 // 위치(선택). 둘 다 보내거나 둘 다 빼야 한다
@@ -125,7 +128,7 @@ const activityBody = z
       .optional(),
     // 시간대 없이 활동 시간만 보내는 이전 화면의 요청
     durationMin: z.coerce.number().int().min(1).max(MAX_DURATION_MIN).optional(),
-    memo,
+    memo: activityMemo,
     ...latLng, // 기록할 때 내 위치 → 나무 근처인지 확인하는 데만 쓰고 저장하지 않는다
     accuracy: z.coerce.number().min(0).max(100_000).optional(), // 휴대폰이 알려 준 위치 오차 반경(m, 선택)
   })
@@ -169,7 +172,7 @@ export type RecordView = {
   memo: string | null;
   photos: string[]; // /uploads/... 올린 순서대로
   location: { lat: number; lng: number } | null; // 신고한 위치 (활동 기록은 위치를 저장하지 않아 늘 null)
-  verification: Verification; // 기록 검증(#13): 위치 확인 / 사진 확인 / 없음(신고·이전 기록)
+  verification: Verification; // 기록 검증(#13): location 사진+현장 확인 / photo 사진만(위치 확인 안 됨) / none 신고·이전 기록
   monthlyReportId: number | null; // 월간 보고서에 넣었으면 그 보고서 id
   report: { category: ReportCategory; urgency: 'low' | 'high'; status: ReportStatus } | null;
   // name: "은행나무, 소파로 3번" (common/tree-name.ts)
@@ -241,6 +244,17 @@ function toView(r: RecordRow): RecordView {
 }
 
 // ── 라우터 (/records) ──
+/** 내 위치가 나무에서 LOCATION_CHECK_DISTANCE_M 안인지. 위치가 없거나 오차가 크면(accuracy 미전송은 따지지 않음) false */
+async function isNearTree(db: Db, treeId: number, at: { lat?: number; lng?: number; accuracy?: number }): Promise<boolean> {
+  if (at.lat === undefined || at.lng === undefined) return false;
+  if (at.accuracy !== undefined && at.accuracy > MAX_LOCATION_ACCURACY_M) return false;
+  const { rows } = await db.query<{ near: boolean }>(
+    `SELECT ST_DWithin(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3) AS near FROM trees WHERE id = $4`,
+    [at.lat, at.lng, LOCATION_CHECK_DISTANCE_M, treeId],
+  );
+  return rows[0]?.near ?? false;
+}
+
 export const recordsRouter = Router();
 recordsRouter.use(authenticate);
 
@@ -279,21 +293,17 @@ recordsRouter.post('/', photoUpload(), async (req, res) => {
         }
         const durationMin = body.sessions ? body.sessions.reduce((sum, s) => sum + s.end - s.start, 0) : body.durationMin!;
 
-        // 기록 검증(#13): 나무 근처 위치가 확인되면 '위치 확인', 아니면 사진이 꼭 있어야 한다.
-        // 위치 오차가 크면(실내·건물 사이 등) 가까워 보여도 믿지 않는다
-        let nearTree = false;
-        const trustworthy = body.accuracy === undefined || body.accuracy <= MAX_LOCATION_ACCURACY_M;
-        if (body.lat !== undefined && body.lng !== undefined && trustworthy) {
-          const { rows: near } = await db.query<{ near: boolean }>(
-            `SELECT ST_DWithin(location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3) AS near FROM trees WHERE id = $4`,
-            [body.lat, body.lng, LOCATION_CHECK_DISTANCE_M, body.treeId],
-          );
-          nearTree = near[0]?.near ?? false;
-        }
-        if (!nearTree && photos.length === 0) {
-          throw new HttpError(400, 'PHOTO_REQUIRED', `나무 근처(${LOCATION_CHECK_DISTANCE_M}m 안) 위치가 확인되지 않아 사진이 필요하다.`);
-        }
-        const verification: Verification = nearTree ? 'location' : 'photo';
+        // 기록 검증(#13): 사진은 늘 1장 이상 필요하다.
+        // 나무 근처 위치까지 확인되면 '현장 확인'(location), 아니면 '위치 확인 안 됨'(photo)으로 남기고 저장은 한다
+        // (집에 가서 나중에 기록하는 사람도 있다). 위치 오차가 크면(실내·건물 사이 등) 가까워 보여도 믿지 않는다
+        if (photos.length === 0) throw new HttpError(400, 'PHOTO_REQUIRED', '활동 기록에는 사진이 1장 이상 필요하다.');
+        // 그날 그 나무에서 도착 확인을 해 두었으면 나중에 집에서 기록해도 현장 확인이다
+        const nearTree = await isNearTree(db, body.treeId, body);
+        const { rowCount: arrived } = await db.query(
+          'SELECT 1 FROM tree_arrivals WHERE user_id = $1 AND tree_id = $2 AND arrival_date = $3',
+          [userId, body.treeId, today],
+        );
+        const verification: Verification = nearTree || arrived ? 'location' : 'photo';
 
         const { rows } = await db.query<{ id: number }>(
           `INSERT INTO records (tree_id, user_id, type, activity_date, activity_kind, duration_min, memo, photo_url, verification)
@@ -344,6 +354,62 @@ recordsRouter.post('/', photoUpload(), async (req, res) => {
     await removeUploadedFiles(req);
     throw err;
   }
+});
+
+// 홈 화면의 "위치 확인" 버튼: 나무를 고르지 않고 지금 위치만 보낸다. 내가 오늘 돌볼 수 있는(승인·활동 기간 안) 나무 중
+// 30m 안에 있는 나무를 서버가 찾아 모두 도착 확인으로 남긴다. 확인되지 않아도 오류가 아니라 결과(result)로 알려 준다:
+// confirmed 확인됨 / far 가장 가까운 내 나무가 멀다 / blurry 위치 오차가 크다 / no_trees 오늘 돌볼 나무가 없다
+const nearbyArrivalBody = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  accuracy: z.coerce.number().min(0).max(100_000),
+});
+
+recordsRouter.post('/arrivals/nearby', async (req, res) => {
+  const { id: userId, role } = req.user!;
+  if (role !== 'citizen') throw new HttpError(403, 'FORBIDDEN', '시민 계정만 위치를 확인할 수 있다.');
+  const body = nearbyArrivalBody.parse(req.body);
+  const today = seoulToday();
+  const result = await withTransaction(async (db) => {
+    const { rows: mine } = await db.query<{ id: string; name: string; distance: number }>(
+      `SELECT t.id, ${treeNameSql('t')} AS name,
+              ST_Distance(t.location, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography) AS distance
+       FROM caregiver_applications a JOIN trees t ON t.id = a.tree_id
+       WHERE a.user_id = $1 AND a.status = 'approved' AND $4::date BETWEEN a.period_start AND a.period_end
+       ORDER BY distance, t.id`,
+      [userId, body.lat, body.lng, today],
+    );
+    const nearest = mine[0] ? { treeId: Number(mine[0].id), name: mine[0].name, distanceM: Math.round(mine[0].distance) } : null;
+    if (!nearest) return { result: 'no_trees' as const, arrivals: [], nearest };
+    if (body.accuracy > MAX_LOCATION_ACCURACY_M) return { result: 'blurry' as const, arrivals: [], nearest };
+    const here = mine.filter((t) => t.distance <= LOCATION_CHECK_DISTANCE_M);
+    if (here.length === 0) return { result: 'far' as const, arrivals: [], nearest };
+
+    const arrivals = [];
+    for (const t of here) {
+      await db.query(
+        `INSERT INTO tree_arrivals (user_id, tree_id, arrival_date) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        [userId, t.id, today],
+      );
+      const { rows } = await db.query<{ arrived_at: Date }>(
+        'SELECT arrived_at FROM tree_arrivals WHERE user_id = $1 AND tree_id = $2 AND arrival_date = $3',
+        [userId, t.id, today],
+      );
+      arrivals.push({ treeId: Number(t.id), name: t.name, arrivedAt: rows[0]!.arrived_at.toISOString() });
+    }
+    return { result: 'confirmed' as const, arrivals, nearest };
+  });
+  res.json(result);
+});
+
+// 오늘(한국 시간) 내가 도착 확인한 나무들
+recordsRouter.get('/arrivals/today', async (req, res) => {
+  const today = seoulToday();
+  const { rows } = await getPool().query<{ tree_id: string; arrived_at: Date }>(
+    'SELECT tree_id, arrived_at FROM tree_arrivals WHERE user_id = $1 AND arrival_date = $2 ORDER BY arrived_at',
+    [req.user!.id, today],
+  );
+  res.json({ date: today, arrivals: rows.map((r) => ({ treeId: Number(r.tree_id), arrivedAt: r.arrived_at.toISOString() })) });
 });
 
 // 내 기록: 고른 달(기본 이번 달, 한국 시간)의 활동 기록과 신고. 최신순
