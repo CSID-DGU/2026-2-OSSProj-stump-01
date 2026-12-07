@@ -79,3 +79,8 @@ export function daysInThisMonth(): number {
   const now = new Date()
   return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
 }
+
+/** 시각 '오후 2:05' (한국 시간) */
+export function formatClockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit' })
+}

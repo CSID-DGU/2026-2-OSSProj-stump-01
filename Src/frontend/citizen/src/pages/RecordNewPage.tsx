@@ -9,12 +9,13 @@ import {
   ACTIVITY_OPTIONS,
   MAX_PHOTOS,
   NOTE_MAX_LENGTH,
+  NOTE_MIN_LENGTH,
   REPORT_TYPES,
   reportLabel,
   type ReportCategory,
 } from '../content/recordOptions'
 import { api, ApiError, type ApiRecord, type TimeSession } from '../lib/api'
-import { formatKoreanDate, todayKey } from '../lib/date'
+import { formatClockTime, formatKoreanDate, todayKey } from '../lib/date'
 import { formatDistance } from '../lib/geo'
 import { myActiveTrees } from '../lib/homeSummary'
 import { checkSite, LOCATION_CHECK_DISTANCE_M, MAX_LOCATION_ACCURACY_M } from '../lib/siteCheck'
@@ -39,6 +40,7 @@ export default function RecordNewPage() {
   const [monthDays, setMonthDays] = useState<Set<string>>(new Set())
   // 오늘 이미 활동을 기록한 나무 (나무마다 하루 1건, #198)
   const [recordedToday, setRecordedToday] = useState<Set<number>>(new Set())
+  const [arrivedToday, setArrivedToday] = useState<Map<number, string>>(new Map()) // 나무 → 오늘 도착 확인 시각
   const [loadError, setLoadError] = useState('')
 
   const [treeIds, setTreeIds] = useState<number[]>([])
@@ -61,8 +63,13 @@ export default function RecordNewPage() {
 
   useEffect(() => {
     let alive = true
-    Promise.all([api.myApplications(), api.myRecords(), urlTreeId ? api.tree(urlTreeId).catch(() => null) : Promise.resolve(null)])
-      .then(([apps, recs, urlTree]) => {
+    Promise.all([
+      api.myApplications(),
+      api.myRecords(),
+      urlTreeId ? api.tree(urlTreeId).catch(() => null) : Promise.resolve(null),
+      api.arrivalsToday().catch(() => ({ arrivals: [] })), // 못 받아도 저장할 때 서버가 도착 확인을 본다
+    ])
+      .then(([apps, recs, urlTree, arrivals]) => {
         if (!alive) return
         const mine: TreeOption[] = myActiveTrees(apps.applications, recs.records, date).map((t) => ({
           id: t.id,
@@ -77,6 +84,7 @@ export default function RecordNewPage() {
             : mine
         setTrees(list)
         setMonthDays(new Set(recs.records.filter((r) => r.type === 'activity' && r.activityDate).map((r) => r.activityDate as string)))
+        setArrivedToday(new Map(arrivals.arrivals.map((a) => [a.treeId, a.arrivedAt])))
         setRecordedToday(new Set(recs.records.filter((r) => r.type === 'activity' && r.activityDate === date).map((r) => r.tree.id)))
         const first = (urlTreeId && list.find((t) => t.id === urlTreeId)) || list.find((t) => t.mine) || list[0]
         if (first) setTreeIds([first.id])
@@ -116,17 +124,16 @@ export default function RecordNewPage() {
   const site = location && treeSpot && treeSpot.treeId === tree?.id ? checkSite(location, treeSpot) : null
   const timeProblem = mode === 'activity' ? sessionProblem(sessions, nowMinuteOfDay()) : null
   const alreadyToday = mode === 'activity' && !!tree && recordedToday.has(tree.id)
+  const arrivedAt = tree ? arrivedToday.get(tree.id) : undefined
 
   const missing: string[] = []
   if (!tree) missing.push('나무')
   if (mode === 'activity') {
     if (activities.length === 0) missing.push('한 일')
     if (timeProblem) missing.push('활동 시간대')
-    // 기록 검증(#13): 나무 근처 위치가 확인되지 않으면 사진이 필요하다
-    if (photos.length === 0) {
-      if (!location) missing.push('사진 또는 현장 위치')
-      else if (site && site.verdict !== 'near') missing.push('사진')
-    }
+    // 기록 검증(#13): 사진은 늘 필요하다. 위치는 확인되면 '현장 확인'으로 남는다
+    if (photos.length === 0) missing.push('사진')
+    if (note.trim().length < NOTE_MIN_LENGTH) missing.push(`한 일 설명 ${NOTE_MIN_LENGTH}자 이상`)
   } else {
     if (reportType.length === 0) missing.push('신고 유형')
     if (photos.length === 0) missing.push('사진')
@@ -141,8 +148,8 @@ export default function RecordNewPage() {
   }
 
   function findMyLocation() {
-    // 위치를 못 쓸 때: 신고는 나무 위치로 보내고, 활동 기록은 사진으로 확인한다(#13)
-    const fallback = mode === 'activity' ? '나무 사진을 올려 주세요.' : '나무 위치로 보낼게요.'
+    // 위치를 못 쓸 때: 신고는 나무 위치로 보내고, 활동 기록은 '위치 확인 안 됨'으로 저장한다(#13)
+    const fallback = mode === 'activity' ? "저장은 되지만 '위치 확인 안 됨'으로 남아요." : '나무 위치로 보낼게요.'
     if (!('geolocation' in navigator)) {
       setLocationMessage(`이 브라우저는 위치를 알려 주지 않아요. ${fallback}`)
       return
@@ -274,40 +281,57 @@ export default function RecordNewPage() {
                   />
                   <div className="tc-field">
                     <span className="tc-field__label">현장 확인</span>
-                    <div className="tc-rows">
-                      <div className="tc-row">
-                        <span>{location ? '나무까지' : '위치 확인 전'}</span>
-                        <span className={site && site.verdict !== 'near' ? 'tc-row__value tc-row__value--earth' : 'tc-row__value'}>
-                          {!location ? '사진으로 대신할 수 있어요' : site ? `약 ${formatDistance(site.distance)}` : '계산 중'}
-                        </span>
+                    {arrivedAt ? (
+                      <>
+                        <div className="tc-rows">
+                          <div className="tc-row">
+                            <span>도착 확인</span>
+                            <span className="tc-row__value">오늘 {formatClockTime(arrivedAt)}</span>
+                          </div>
+                        </div>
+                        <p className="body record-site record-site--ok" role="status">
+                          오늘 나무 앞에서 도착 확인을 해 뒀어요. '현장 확인' 기록으로 남아요.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                      <div className="tc-rows">
+                        <div className="tc-row">
+                          <span>{location ? '나무까지' : '위치 확인 전'}</span>
+                          <span className={site && site.verdict !== 'near' ? 'tc-row__value tc-row__value--earth' : 'tc-row__value'}>
+                            {!location ? '안 하면 위치 확인 안 됨으로 남아요' : site ? `약 ${formatDistance(site.distance)}` : '계산 중'}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    {site && (
-                      <p className={site.verdict === 'near' ? 'body record-site record-site--ok' : 'body record-site'} role="status">
-                        {site.verdict === 'near' && '현장으로 확인됐어요. 사진 없이 저장할 수 있어요.'}
-                        {site.verdict === 'far' && `나무에서 ${LOCATION_CHECK_DISTANCE_M}m보다 멀어요. 나무 앞으로 가서 다시 확인하거나 나무 사진을 올려 주세요.`}
-                        {site.verdict === 'blurry' &&
-                          `위치 오차가 약 ${location!.accuracy}m로 커서(${MAX_LOCATION_ACCURACY_M}m 넘음) 현장인지 알 수 없어요. 나무 사진을 올려 주세요.`}
-                      </p>
+                      {site && (
+                        <p className={site.verdict === 'near' ? 'body record-site record-site--ok' : 'body record-site'} role="status">
+                          {site.verdict === 'near' && "현장으로 확인됐어요. '현장 확인' 기록으로 남아요."}
+                          {site.verdict === 'far' &&
+                            `나무에서 ${LOCATION_CHECK_DISTANCE_M}m보다 멀어요. 나무 앞에서 다시 확인하거나, 이대로 저장하면 '위치 확인 안 됨'으로 남아요.`}
+                          {site.verdict === 'blurry' &&
+                            `위치 오차가 약 ${location!.accuracy}m로 커서(${MAX_LOCATION_ACCURACY_M}m 넘음) 현장인지 알 수 없어요. 이대로 저장하면 '위치 확인 안 됨'으로 남아요.`}
+                        </p>
+                      )}
+                      <div className="tc-choices__list field-only">
+                        <button type="button" className="tc-choice" onClick={findMyLocation} disabled={locating}>
+                          {locating ? '위치 찾는 중' : location ? '위치 다시 확인' : '나무 앞에서 위치 확인하기'}
+                        </button>
+                      </div>
+                      <span className="tc-field__help">
+                        {locationMessage ||
+                          (location
+                            ? `내 위치 오차 약 ${location.accuracy}m · 위치는 확인에만 쓰고 저장하지 않아요.`
+                            : `나무 ${LOCATION_CHECK_DISTANCE_M}m 안에서 위치가 확인되면 '현장 확인'으로 남아요. 나중에 집에서 기록하려면 나무 앞에서 '내 나무 찾아가기'의 도착 확인을 먼저 눌러 두세요. 아니면 '위치 확인 안 됨'으로 남아요. 위치는 확인에만 쓰고 저장하지 않아요.`)}
+                      </span>
+                      </>
                     )}
-                    <div className="tc-choices__list field-only">
-                      <button type="button" className="tc-choice" onClick={findMyLocation} disabled={locating}>
-                        {locating ? '위치 찾는 중' : location ? '위치 다시 확인' : '나무 앞에서 위치 확인하기'}
-                      </button>
-                    </div>
-                    <span className="tc-field__help">
-                      {locationMessage ||
-                        (location
-                          ? `내 위치 오차 약 ${location.accuracy}m · 위치는 확인에만 쓰고 저장하지 않아요.`
-                          : `나무 ${LOCATION_CHECK_DISTANCE_M}m 안에서 위치가 확인되면 사진 없이도 저장돼요. 위치는 확인에만 쓰고 저장하지 않아요.`)}
-                    </span>
                   </div>
                   <PhotoPicker
-                    label={!location ? '사진 (위치 확인을 안 하면 꼭 필요해요)' : site?.verdict === 'near' ? '사진 (선택)' : '사진 (꼭 필요해요)'}
+                    label="사진 (꼭 필요해요)"
                     photos={photos}
                     onChange={setPhotos}
                     max={MAX_PHOTOS}
-                    help="위치나 사진으로 확인된 기록만 활동 순위에 들어가요."
+                    help="오늘 돌본 나무가 보이게 한 장 이상 올려 주세요."
                   />
                 </>
               ) : (
@@ -342,19 +366,20 @@ export default function RecordNewPage() {
 
               <div className="tc-field">
                 <label className="tc-field__label" htmlFor="record-note">
-                  {mode === 'activity' ? '짧은 글 (선택)' : '상황 설명 (선택)'}
+                  {mode === 'activity' ? `한 일 설명 (${NOTE_MIN_LENGTH}자 이상)` : '상황 설명 (선택)'}
                 </label>
                 <textarea
                   id="record-note"
                   className={note ? 'tc-field__input is-filled' : 'tc-field__input'}
                   value={note}
                   maxLength={NOTE_MAX_LENGTH}
-                  placeholder={mode === 'activity' ? '잎이 반쯤 노랗게 바뀌었다' : '지지대가 줄기를 파고들어 있다'}
+                  placeholder={mode === 'activity' ? '보호틀 안 쓰레기를 줍고 흙을 골랐다' : '지지대가 줄기를 파고들어 있다'}
                   onChange={(e) => setNote(e.target.value)}
                 />
                 <span className="tc-field__count">
                   {note.length}/{NOTE_MAX_LENGTH}
                 </span>
+                {mode === 'activity' && <span className="tc-field__help">월간 보고서의 활동 내용에 들어가요.</span>}
               </div>
 
               {error && (
@@ -364,7 +389,7 @@ export default function RecordNewPage() {
               )}
 
               <div className="page-bottom">
-                {missing.length > 0 && <p className="micro record-missing">아직 안 고른 것: {missing.join(', ')}</p>}
+                {missing.length > 0 && <p className="micro record-missing">아직 채우지 않은 것: {missing.join(', ')}</p>}
                 <button className="tc-btn tc-btn--primary" type="submit" disabled={missing.length > 0 || alreadyToday || sending}>
                   {sending ? '올리는 중' : mode === 'activity' ? '기록 저장' : '신고 보내기'}
                 </button>
@@ -381,7 +406,7 @@ function recordErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 403) return '이 나무의 승인된 돌보미만 활동을 기록할 수 있어요. 활동 기간도 확인해 주세요.'
     if (err.status === 400 && err.code === 'UPLOAD_ERROR') return '사진을 올리지 못했어요. jpg·png·webp·heic 사진을 한 장 10MB 이하로 올려 주세요.'
-    if (err.status === 400 && err.code === 'PHOTO_REQUIRED') return '나무 근처에서 위치가 확인되지 않았어요. 나무 사진을 한 장 이상 올려 주세요.'
+    if (err.status === 400 && err.code === 'PHOTO_REQUIRED') return '나무 사진을 한 장 이상 올려 주세요.'
     if (err.status === 400 && err.code === 'SESSION_IN_FUTURE') return '아직 오지 않은 시각은 적을 수 없어요. 시간대를 다시 확인해 주세요.'
     if (err.status === 409 && err.code === 'ALREADY_RECORDED') return '오늘 이 나무 기록은 이미 남겼어요. 기록은 나무마다 하루 한 번이에요.'
     if (err.status === 400) return '입력한 내용을 다시 확인해 주세요.'

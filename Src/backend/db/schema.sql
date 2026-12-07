@@ -617,6 +617,18 @@ ALTER TABLE public.story_reactions ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 
 
 --
+-- Name: tree_arrivals; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tree_arrivals (
+    user_id bigint NOT NULL,
+    tree_id bigint NOT NULL,
+    arrival_date date NOT NULL,
+    arrived_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: trees; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1007,6 +1019,14 @@ ALTER TABLE ONLY public.story_reactions
 
 ALTER TABLE ONLY public.story_reactions
     ADD CONSTRAINT story_reactions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: tree_arrivals tree_arrivals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tree_arrivals
+    ADD CONSTRAINT tree_arrivals_pkey PRIMARY KEY (user_id, tree_id, arrival_date);
 
 
 --
@@ -1451,6 +1471,22 @@ ALTER TABLE ONLY public.story_reactions
 
 
 --
+-- Name: tree_arrivals tree_arrivals_tree_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tree_arrivals
+    ADD CONSTRAINT tree_arrivals_tree_id_fkey FOREIGN KEY (tree_id) REFERENCES public.trees(id) ON DELETE CASCADE;
+
+
+--
+-- Name: tree_arrivals tree_arrivals_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tree_arrivals
+    ADD CONSTRAINT tree_arrivals_user_id_fkey FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: user_badges user_badges_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1507,4 +1543,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261128120000'),
     ('20261201170000'),
     ('20261201190000'),
-    ('20261206120000');
+    ('20261206120000'),
+    ('20261207120000');

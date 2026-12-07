@@ -182,6 +182,54 @@ img {
   color: var(--muted);
 }
 
+/* 홈의 위치 확인: 확인 전엔 안내 카드, 확인 뒤엔 한 줄 (빨강은 오류 전용이라 쓰지 않는다) */
+.arrival-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+}
+
+.arrival-card p {
+  margin: 0;
+}
+
+.arrival-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.arrival-card .tc-btn {
+  margin-top: var(--space-1);
+}
+
+.arrival-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--subtle);
+  border-radius: var(--radius-chip);
+}
+
+.arrival-done__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+
+.arrival-done__text {
+  flex: 1;
+  font-size: 14px;
+  color: var(--ink);
+}
+
 .home-empty {
   display: flex;
   flex-direction: column;

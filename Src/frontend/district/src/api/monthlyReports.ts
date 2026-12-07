@@ -31,6 +31,7 @@ export type ReportRecord = {
   memo: string | null;
   photoUrl: string | null;
   verification: Verification;
+  arrivedAt: string | null; // 그날 그 나무에서 돌보미가 위치를 확인(도착 확인)한 시각 ISO
   tree: { id: number; species: string; roadName: string | null; address: string | null };
 };
 
@@ -44,8 +45,8 @@ export const REPORT_STATUS_LABEL: Record<ReportStatus, string> = {
 
 export const VERIFICATION_LABEL: Record<Verification, string> = {
   none: '확인 없음',
-  location: '위치 확인',
-  photo: '사진',
+  location: '현장 확인', // 사진 + 나무 근처 위치까지 확인
+  photo: '위치 확인 안 됨', // 사진만 (나중에 기록했거나 위치가 멀었다)
 };
 
 export function listMonthlyReports(opts: { status: ReportStatus; limit: number; offset: number; organizationId?: number | null }) {

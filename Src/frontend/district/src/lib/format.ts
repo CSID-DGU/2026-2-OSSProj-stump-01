@@ -58,15 +58,19 @@ export function formatShortDate(value: string): string {
   return `${m}월 ${d}일`;
 }
 
-/** ISO 시각 → '11월 3일 14:05' (한국 시간) */
-export function formatDateTime(iso: string): string {
-  const time = new Date(iso).toLocaleTimeString('ko-KR', {
+/** ISO 시각 → '14:05' (한국 시간) */
+export function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('ko-KR', {
     timeZone: TIME_ZONE,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
   });
-  return `${formatShortDate(iso)} ${time}`;
+}
+
+/** ISO 시각 → '11월 3일 14:05' (한국 시간) */
+export function formatDateTime(iso: string): string {
+  return `${formatShortDate(iso)} ${formatTime(iso)}`;
 }
 
 /** 날짜만 있는 값('YYYY-MM-DD')은 그대로, 시각이 있으면 한국 시간 날짜로 바꾼다 */

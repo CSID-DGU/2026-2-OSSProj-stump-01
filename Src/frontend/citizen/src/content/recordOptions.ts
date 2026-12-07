@@ -25,6 +25,15 @@ export function reportLabel(code: string): string {
 // 짧은 글 최대 글자 수
 export const NOTE_MAX_LENGTH = 200
 
+// 돌봄 기록의 한 일 설명 최소 글자 수 (서버 ACTIVITY_MEMO_MIN_LENGTH 와 같다). 보고서 활동 내용에 들어간다
+export const NOTE_MIN_LENGTH = 10
+
+// 활동 기록 검증 결과 이름 (records.verification, #13). none(이전 기록)은 표시하지 않는다
+export const VERIFICATION_LABEL = {
+  location: '현장 확인',
+  photo: '위치 확인 안 됨',
+} as const
+
 // 한 기록에 올릴 수 있는 사진 수
 export const MAX_PHOTOS = 3
 

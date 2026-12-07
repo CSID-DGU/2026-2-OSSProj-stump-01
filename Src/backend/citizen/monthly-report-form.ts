@@ -8,7 +8,7 @@ export const MONTHLY_REPORT_FIELDS = [
   { key: 'times', label: '시간대' }, // #198 활동 시간대 "08:00~08:20, 18:00~18:30". 시간대 없이 남긴 기록은 빈칸
   { key: 'minutes', label: '활동 시간' },
   { key: 'photoCount', label: '사진' },
-  { key: 'note', label: '메모' },
+  { key: 'note', label: '활동 내용' }, // 기록의 한 일 설명(10자 이상 필수)
 ] as const;
 
 export type MonthlyReportFieldKey = (typeof MONTHLY_REPORT_FIELDS)[number]['key'];
