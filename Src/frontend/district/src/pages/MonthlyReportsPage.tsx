@@ -20,7 +20,7 @@ import { PersonName } from '../components/PersonName';
 import { StatusTabs } from '../components/StatusTabs';
 import ui from '../components/ui.module.css';
 import { notifyCountsChanged } from '../lib/counts';
-import { daysSince, formatDate, formatDateTime, formatMinutes, formatShortDate } from '../lib/format';
+import { daysSince, formatDate, formatDateTime, formatMinutes, formatShortDate, formatTime } from '../lib/format';
 import { groupByDate } from '../lib/groupRecords';
 import { selectableRow, useListParams, useOffsetFallback } from '../lib/listParams';
 import styles from './MonthlyReportsPage.module.css';
@@ -255,6 +255,7 @@ function ReportDetail({ id, onReviewed }: { id: number; onReviewed: () => void }
                   </div>
                   <span className={ui.muted}>
                     {rec.activityKind ?? '활동'} · {formatMinutes(rec.durationMin)}
+                    {rec.arrivedAt && ` · 나무 앞 위치 확인 ${formatTime(rec.arrivedAt)}`}
                   </span>
                   {rec.memo && <p className={styles.memo}>{rec.memo}</p>}
                 </div>
