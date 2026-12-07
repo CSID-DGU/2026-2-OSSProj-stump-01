@@ -399,7 +399,18 @@ export type ApiRecord = {
   location: { lat: number; lng: number } | null
   verification: 'none' | 'location' | 'photo' // 기록 검증(#13): location 사진+현장 확인 / photo 사진만(위치 확인 안 됨) / none 신고
   monthlyReportId: number | null
-  report: { category: string; urgency: 'low' | 'high'; status: 'pending' | 'inspecting' | 'resolved' } | null
+  report: {
+    category: string
+    urgency: 'low' | 'high'
+    status: 'pending' | 'inspecting' | 'resolved'
+    createdAt: string // 접수 시각
+    inspectedAt: string | null
+    resolvedAt: string | null
+    elapsedDays: number // 접수 후 지난 날 수. 조치 완료면 완료까지 걸린 날 수
+    actionNote: string | null // 구청이 남긴 처리 메모. 신고한 본인에게만 온다
+    remindedAt: string | null // 마지막으로 "다시 알려요"를 누른 시각
+    canRemind: boolean // 지금 "다시 알려요"를 누를 수 있는지(7일에 한 번)
+  } | null
   tree: { id: number; code: string | null; name: string; species: string; district: string; dong: string | null; roadName: string | null }
   // 참여 보상(#15): 활동 기록을 만든 직후에만 온다. 신고면 null
   reward?: RecordReward | null
@@ -545,6 +556,10 @@ export const api = {
 
   // 내 기록 한 달 (기본 이번 달, 최신순). 활동 기록과 이상 신고
   myRecords: (month?: string) => get<{ month: string; records: ApiRecord[] }>(`/records/me${month ? `?month=${month}` : ''}`),
+
+  // 내 신고 경과(#203): 내 기록 한 건과 "다시 알려요"(조치 전 신고를 구청 처리 큐에 한 번 더 알린다, 7일에 한 번)
+  myRecord: (id: number) => get<ApiRecord>(`/records/${id}`),
+  remindReport: (id: number) => post<ApiRecord>(`/records/${id}/remind`, {}),
 
   // 홈의 위치 확인: 나무를 고르지 않고 지금 위치만 보낸다. 서버가 내 나무 중 30m 안의 나무를 찾아 도착 확인으로 남긴다
   checkMyLocation: (at: { lat: number; lng: number; accuracy: number }) => post<NearbyArrival>('/records/arrivals/nearby', at),
