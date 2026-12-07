@@ -14,6 +14,7 @@ import ProfilePage from './pages/ProfilePage'
 import RecordNewPage from './pages/RecordNewPage'
 import RecordsPage from './pages/RecordsPage'
 import RentalsPage from './pages/RentalsPage'
+import ReportTracePage from './pages/ReportTracePage'
 import ReportWritePage from './pages/ReportWritePage'
 import SignupPage from './pages/SignupPage'
 import StoryEntryPage from './pages/StoryEntryPage'
@@ -66,6 +67,7 @@ export default function App() {
           </Route>
           <Route path="records/new" element={<RecordNewPage />} />
           <Route path="reports/new" element={<ReportWritePage />} />
+          <Route path="reports/:id" element={<ReportTracePage />} />
           <Route path="volunteer-hours" element={<VolunteerHoursPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="me/profile" element={<ProfilePage />} />

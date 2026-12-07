@@ -90,6 +90,7 @@ export function IncidentReportsPage() {
                           <span className={styles.titleLine}>
                             {r.categoryLabel}
                             {r.urgency === 'high' && <span className={`${ui.badge} ${ui.badgeNo}`}>긴급</span>}
+                            {r.remindedAt && !resolvedTab && <span className={`${ui.badge} ${ui.badgeInfo}`}>다시 접수됨</span>}
                           </span>
                           <div className={ui.muted}>
                             {r.tree.species}, {place(r)} · {formatShortDate(r.createdAt)} 접수
@@ -240,6 +241,7 @@ function IncidentDetail({ id, onChanged }: { id: number; onChanged: () => void }
           <span>접수 {formatDateTime(report.createdAt)}</span>
           {report.inspectedAt && <span>현장 확인 {formatDateTime(report.inspectedAt)}</span>}
           {report.resolvedAt && <span>조치 완료 {formatDateTime(report.resolvedAt)}</span>}
+          {report.remindedAt && report.status !== 'resolved' && <span>다시 접수됨 {formatDateTime(report.remindedAt)} (신고자가 다시 알림)</span>}
           <span className={ui.muted}>
             {report.status === 'resolved' ? `완료까지 ${report.elapsedDays}일` : `접수 후 ${report.elapsedDays}일`}
           </span>
@@ -277,7 +279,7 @@ function IncidentDetail({ id, onChanged }: { id: number; onChanged: () => void }
               placeholder={report.status === 'inspecting' ? '예: 지지대 결속끈을 풀고 다시 묶었습니다.' : '예: 내일 오전 현장 방문 예정'}
             />
             <span className={ui.hint}>
-              조치 완료하면 이 내용이 신고자와 이 나무 돌보미에게 알림으로 갑니다. {noteValue.length}/{ACTION_NOTE_MAX}
+              저장하면 신고한 시민의 "내 신고" 화면에 바로 보입니다(처리 예정일·보류 사유를 적어 주세요). 조치 완료하면 신고자와 이 나무 돌보미에게 알림으로도 갑니다. {noteValue.length}/{ACTION_NOTE_MAX}
             </span>
           </label>
           <div className={ui.actions}>

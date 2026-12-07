@@ -4,6 +4,7 @@
 // 신고는 공개 게시하지 않는다. 이 API는 구청 담당자만, 자기 관리청(reports.agency)에 배정된 신고만 본다.
 // #21 조치 완료 후처리: 조치 완료하면 신고자와 그 나무의 돌보미에게 개별 알림을 보낸다(같은 트랜잭션).
 // 나이테의 신고·조치 표식은 reports.created_at·resolved_at으로 집계한다(common/incident-markers.ts).
+// 처리 메모(actionNote)는 신고한 시민의 "내 신고" 화면에도 보인다. 신고자가 "다시 알려요"를 누르면 remindedAt이 채워진다(#203).
 import { Router } from 'express';
 import { z } from 'zod';
 import { officerOf } from '../common/auth.js';
@@ -67,6 +68,7 @@ export type IncidentView = {
   createdAt: string;
   inspectedAt: string | null;
   resolvedAt: string | null;
+  remindedAt: string | null; // 신고자가 "다시 알려요"를 마지막으로 누른 시각. 있으면 처리 큐에 "다시 접수됨"으로 보인다
   handledBy: number | null;
   elapsedDays: number; // 접수 후 지난 날 수(한국 날짜 기준). 조치 완료면 완료까지 걸린 날 수
   photoUrl: string | null;
@@ -84,7 +86,7 @@ export type IncidentView = {
 // $1 = 담당자 관리청
 const SELECT_INCIDENT = `
   SELECT p.id, p.status, p.category, p.urgency, p.is_trusted, p.action_note,
-         p.created_at, p.inspected_at, p.resolved_at, p.handled_by,
+         p.created_at, p.inspected_at, p.resolved_at, p.reminded_at, p.handled_by,
          ((coalesce(p.resolved_at, now()) AT TIME ZONE '${TIME_ZONE}')::date
            - (p.created_at AT TIME ZONE '${TIME_ZONE}')::date) AS elapsed_days,
          rc.photo_url, ST_Y(rc.location::geometry) AS lat, ST_X(rc.location::geometry) AS lng,
@@ -109,6 +111,7 @@ function toView(r: any): IncidentView {
     createdAt: r.created_at.toISOString(),
     inspectedAt: r.inspected_at?.toISOString() ?? null,
     resolvedAt: r.resolved_at?.toISOString() ?? null,
+    remindedAt: r.reminded_at?.toISOString() ?? null,
     handledBy: r.handled_by,
     elapsedDays: r.elapsed_days,
     photoUrl: r.photo_url,

@@ -18,6 +18,7 @@ export type IncidentReport = {
   createdAt: string;
   inspectedAt: string | null;
   resolvedAt: string | null;
+  remindedAt: string | null; // 신고자가 "다시 알려요"를 마지막으로 누른 시각. 있으면 "다시 접수됨"으로 보인다
   handledBy: number | null;
   elapsedDays: number; // 접수 후 지난 날 수. 조치 완료면 완료까지 걸린 날 수
   photoUrl: string | null;

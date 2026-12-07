@@ -105,7 +105,12 @@ export default function RecordsPage() {
                       {r.type === 'activity' ? (
                         r.monthlyReportId ? <span className="caption hours-help">보고서에 넣음</span> : <span className="caption">아직 안 냄</span>
                       ) : (
-                        r.report && <span className={`tc-status ${REPORT_STATUS[r.report.status].className}`}>{REPORT_STATUS[r.report.status].label}</span>
+                        r.report && (
+                          <Link className="hours-item__trace" to={`/reports/${r.id}`}>
+                            <span className={`tc-status ${REPORT_STATUS[r.report.status].className}`}>{REPORT_STATUS[r.report.status].label}</span>
+                            <span className="caption hours-help"> · {r.report.status === 'resolved' ? '경과 보기' : `${r.report.elapsedDays}일째`} ›</span>
+                          </Link>
+                        )
                       )}
                     </div>
                   </li>
