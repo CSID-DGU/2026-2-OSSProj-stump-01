@@ -30,6 +30,7 @@ const KIND_SEPARATOR = ', '; // '한 일' 여러 개를 records.activity_kind �
 const TIME_ZONE = 'Asia/Seoul'; // 활동일·"이번 달"은 한국 시간 달력 기준
 const LOCATION_CHECK_DISTANCE_M = 30; // 위치 확인 거리: 내 위치가 나무에서 이 안이면 현장으로 본다 (임시값 #59)
 const MAX_LOCATION_ACCURACY_M = 30; // 휴대폰이 알려 준 위치 오차 반경이 이보다 크면 위치를 믿지 않는다(위치 확인 안 됨) (임시값 #59)
+const REMIND_INTERVAL_DAYS = 7; // 같은 신고에 "다시 알려요"를 다시 누를 수 있기까지의 날 수 (임시값 #59)
 
 // 신고 유형 → 긴급도. 시민이 고르지 않고 유형으로 정한다(db/ERD.md "신고 유형과 긴급도").
 const URGENCY_BY_CATEGORY = {
@@ -174,7 +175,19 @@ export type RecordView = {
   location: { lat: number; lng: number } | null; // 신고한 위치 (활동 기록은 위치를 저장하지 않아 늘 null)
   verification: Verification; // 기록 검증(#13): location 사진+현장 확인 / photo 사진만(위치 확인 안 됨) / none 신고·이전 기록
   monthlyReportId: number | null; // 월간 보고서에 넣었으면 그 보고서 id
-  report: { category: ReportCategory; urgency: 'low' | 'high'; status: ReportStatus } | null;
+  // 신고 경과는 신고한 본인에게만 내려간다(공개 게시판처럼 보여 주지 않는다)
+  report: {
+    category: ReportCategory;
+    urgency: 'low' | 'high';
+    status: ReportStatus;
+    createdAt: string; // 접수 시각
+    inspectedAt: string | null; // 현장 확인으로 넘어간 시각
+    resolvedAt: string | null; // 조치 완료 시각
+    elapsedDays: number; // 접수 후 지난 날 수(한국 날짜 기준). 조치 완료면 완료까지 걸린 날 수
+    actionNote: string | null; // 구청이 남긴 처리 메모(처리 예정일·보류 사유·조치 내용). 신고자에게 보인다
+    remindedAt: string | null; // 마지막으로 "다시 알려요"를 누른 시각
+    canRemind: boolean; // 지금 "다시 알려요"를 누를 수 있는지(조치 전이고 마지막 알림 뒤 REMIND_INTERVAL_DAYS 일이 지났을 때)
+  } | null;
   // name: "은행나무, 소파로 3번" (common/tree-name.ts)
   tree: { id: number; code: string | null; name: string; species: string; district: string; dong: string | null; roadName: string | null };
 };
@@ -192,6 +205,10 @@ const SELECT_MY_RECORD = `
                                    ORDER BY s.position), '[]'::json)
             FROM record_sessions s WHERE s.record_id = r.id) AS sessions,
          rp.category, rp.urgency, rp.status AS report_status,
+         rp.created_at AS report_created_at, rp.inspected_at AS report_inspected_at, rp.resolved_at AS report_resolved_at,
+         rp.action_note, rp.reminded_at,
+         ((coalesce(rp.resolved_at, now()) AT TIME ZONE '${TIME_ZONE}')::date - (rp.created_at AT TIME ZONE '${TIME_ZONE}')::date) AS elapsed_days,
+         (rp.status <> 'resolved' AND (rp.reminded_at IS NULL OR rp.reminded_at <= now() - make_interval(days => ${REMIND_INTERVAL_DAYS}))) AS can_remind,
          t.id AS tree_id, t.code, ${treeNameSql('t')} AS tree_name, t.species, t.district, t.dong, t.road_name
   FROM records r
   JOIN trees t ON t.id = r.tree_id
@@ -215,6 +232,13 @@ type RecordRow = {
   category: ReportCategory | null;
   urgency: 'low' | 'high' | null;
   report_status: ReportStatus | null;
+  report_created_at: Date | null;
+  report_inspected_at: Date | null;
+  report_resolved_at: Date | null;
+  action_note: string | null;
+  reminded_at: Date | null;
+  elapsed_days: number | null;
+  can_remind: boolean | null;
   tree_id: number;
   code: string | null;
   tree_name: string;
@@ -238,7 +262,21 @@ function toView(r: RecordRow): RecordView {
     location: r.lat === null || r.lng === null ? null : { lat: r.lat, lng: r.lng },
     verification: r.verification,
     monthlyReportId: r.monthly_report_id,
-    report: r.category && r.urgency && r.report_status ? { category: r.category, urgency: r.urgency, status: r.report_status } : null,
+    report:
+      r.category && r.urgency && r.report_status && r.report_created_at
+        ? {
+            category: r.category,
+            urgency: r.urgency,
+            status: r.report_status,
+            createdAt: r.report_created_at.toISOString(),
+            inspectedAt: r.report_inspected_at?.toISOString() ?? null,
+            resolvedAt: r.report_resolved_at?.toISOString() ?? null,
+            elapsedDays: r.elapsed_days ?? 0,
+            actionNote: r.action_note,
+            remindedAt: r.reminded_at?.toISOString() ?? null,
+            canRemind: r.can_remind ?? false,
+          }
+        : null,
     tree: { id: r.tree_id, code: r.code, name: r.tree_name, species: r.species, district: r.district, dong: r.dong, roadName: r.road_name },
   };
 }
@@ -422,4 +460,43 @@ recordsRouter.get('/me', async (req, res) => {
     [req.user!.id, month],
   );
   res.json({ month, records: rows.map(toView) });
+});
+
+const recordIdParam = z.object({ id: z.coerce.number().int().positive() });
+
+/** 내 기록 한 건. 없거나 남의 기록이면 undefined */
+async function findMyRecord(db: Db, userId: number, id: number): Promise<RecordView | undefined> {
+  const { rows } = await db.query<RecordRow>(`${SELECT_MY_RECORD} AND r.id = $2`, [userId, id]);
+  return rows[0] && toView(rows[0]);
+}
+
+// 내 기록 한 건 (시민 웹 "내 신고" 경과 화면). 남의 기록은 404
+recordsRouter.get('/:id', async (req, res) => {
+  const { id } = recordIdParam.parse(req.params);
+  const record = await findMyRecord(getPool(), req.user!.id, id);
+  if (!record) throw notFound('기록을 찾을 수 없다.');
+  res.json(record);
+});
+
+// 다시 알려요: 아직 조치되지 않은 내 신고를 구청 처리 큐에 한 번 더 알린다. REMIND_INTERVAL_DAYS 일에 한 번만 된다.
+// 상태는 바꾸지 않고 reports.reminded_at 만 남긴다(구청 처리 큐에 "다시 접수됨"으로 보인다).
+recordsRouter.post('/:id/remind', async (req, res) => {
+  const { id } = recordIdParam.parse(req.params);
+  const userId = req.user!.id;
+  const db = getPool();
+  const { rowCount } = await db.query(
+    `UPDATE reports rp SET reminded_at = now()
+     FROM records r
+     WHERE rp.record_id = r.id AND r.id = $1 AND r.user_id = $2
+       AND rp.status <> 'resolved'
+       AND (rp.reminded_at IS NULL OR rp.reminded_at <= now() - make_interval(days => $3))`,
+    [id, userId, REMIND_INTERVAL_DAYS],
+  );
+  const record = await findMyRecord(db, userId, id);
+  if (!record?.report) throw notFound('신고를 찾을 수 없다.');
+  if (!rowCount) {
+    if (record.report.status === 'resolved') throw new HttpError(409, 'ALREADY_RESOLVED', '이미 조치 완료된 신고예요.');
+    throw new HttpError(409, 'REMIND_TOO_SOON', `다시 알리기는 ${REMIND_INTERVAL_DAYS}일에 한 번만 할 수 있어요.`);
+  }
+  res.json(record);
 });

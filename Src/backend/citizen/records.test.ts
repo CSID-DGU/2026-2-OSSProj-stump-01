@@ -523,3 +523,85 @@ describe('GET /records/me', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('내 신고 경과와 다시 알려요 (#203)', () => {
+  const remind = (id: number, token = me.token) => request(api).post(`/records/${id}/remind`).set(auth(token));
+  const getOne = (id: number, token = me.token) => request(api).get(`/records/${id}`).set(auth(token));
+
+  it('내 신고 한 건에 접수·확인·조치 시각과 경과일, 처리 메모, 다시 알릴 수 있는지가 담긴다', async () => {
+    const rep = await submit(report());
+    const fresh = await getOne(rep.body.id);
+    expect(fresh.status).toBe(200);
+    expect(fresh.body.report).toMatchObject({
+      status: 'pending',
+      inspectedAt: null,
+      resolvedAt: null,
+      elapsedDays: 0,
+      actionNote: null,
+      remindedAt: null,
+      canRemind: true,
+    });
+    expect(typeof fresh.body.report.createdAt).toBe('string');
+
+    // 구청이 현장 확인을 하고 메모를 남기면 신고자에게 보인다. 접수는 21일 전으로 돌려 둔다
+    await getPool().query(
+      `UPDATE reports SET status = 'inspecting', inspected_at = now(), action_note = '전지 업체 계약 후 12월 중 처리 예정',
+                          created_at = now() - interval '21 days'
+       WHERE record_id = $1`,
+      [rep.body.id],
+    );
+    const later = await getOne(rep.body.id);
+    expect(later.body.report).toMatchObject({ status: 'inspecting', elapsedDays: 21, actionNote: '전지 업체 계약 후 12월 중 처리 예정' });
+    expect(later.body.report.inspectedAt).not.toBeNull();
+  });
+
+  it('남의 기록이나 없는 기록은 404', async () => {
+    const other = await createUser();
+    const rep = await submit(report(), [], other.token);
+    expect((await getOne(rep.body.id)).status).toBe(404);
+    expect((await getOne(999999)).status).toBe(404);
+  });
+
+  it('다시 알려요를 누르면 remindedAt이 남고 상태는 그대로다. 7일 안에는 다시 못 누른다(409)', async () => {
+    const rep = await submit(report());
+    const first = await remind(rep.body.id);
+    expect(first.status).toBe(200);
+    expect(first.body.report).toMatchObject({ status: 'pending', canRemind: false });
+    expect(first.body.report.remindedAt).not.toBeNull();
+
+    const again = await remind(rep.body.id);
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe('REMIND_TOO_SOON');
+
+    // 마지막 알림이 8일 전이면 다시 누를 수 있다
+    await getPool().query(`UPDATE reports SET reminded_at = now() - interval '8 days' WHERE record_id = $1`, [rep.body.id]);
+    expect((await getOne(rep.body.id)).body.report.canRemind).toBe(true);
+    expect((await remind(rep.body.id)).status).toBe(200);
+  });
+
+  it('조치 완료된 신고나 활동 기록, 남의 신고에는 다시 알려요가 안 된다', async () => {
+    await approveCaregiver(me.id, tree);
+    const done = await submit(report());
+    await getPool().query(
+      `UPDATE reports SET status = 'resolved', inspected_at = now(), resolved_at = now(), action_note = '조치 완료' WHERE record_id = $1`,
+      [done.body.id],
+    );
+    const resolved = await remind(done.body.id);
+    expect(resolved.status).toBe(409);
+    expect(resolved.body.error.code).toBe('ALREADY_RESOLVED');
+    expect((await getOne(done.body.id)).body.report.canRemind).toBe(false);
+
+    const act = await submit(activity(), [photo()]);
+    expect((await remind(act.body.id)).status).toBe(404);
+
+    const other = await createUser();
+    const theirs = await submit(report(), [], other.token);
+    expect((await remind(theirs.body.id)).status).toBe(404);
+    expect((await remind(theirs.body.id, other.token)).status).toBe(200);
+  });
+
+  it('로그인 없이는 401', async () => {
+    expect((await request(api).get('/records/1')).status).toBe(401);
+    expect((await request(api).post('/records/1/remind')).status).toBe(401);
+  });
+});

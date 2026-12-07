@@ -48,6 +48,18 @@ describe('GET /admin/incident-reports', () => {
     expect(res.body.items[0].elapsedDays).toBeGreaterThan(res.body.items[1].elapsedDays);
   });
 
+  it('신고자가 다시 알렸으면 remindedAt이 내려가고, 아니면 null이다', async () => {
+    const plain = await createIncident({ userId: reporter.id, treeId: tree, createdAt: '2026-11-01T03:00:00Z' });
+    const nudged = await createIncident({ userId: reporter.id, treeId: tree, createdAt: '2026-11-02T03:00:00Z' });
+    await getPool().query(`UPDATE reports SET reminded_at = now() WHERE id = $1`, [nudged]);
+
+    const res = await request(api).get('/admin/incident-reports').set(auth(officer.token));
+
+    const byId = (id: number) => res.body.items.find((r: { id: number }) => r.id === id);
+    expect(byId(plain).remindedAt).toBeNull();
+    expect(typeof byId(nudged).remindedAt).toBe('string');
+  });
+
   it('status로 조치 완료 목록을 본다', async () => {
     const id = await createIncident({ userId: reporter.id, treeId: tree });
     await patch(id, { status: 'inspecting' });

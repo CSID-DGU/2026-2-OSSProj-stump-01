@@ -170,9 +170,10 @@ erDiagram
         varchar agency "배정 관리청"
         boolean is_trusted "신고 시점 교육 이수 여부"
         bigint handled_by FK "처리한 구청 담당자"
-        text action_note "조치 내용"
+        text action_note "처리 메모(처리 예정일·보류 사유·조치 내용). 신고한 시민에게도 보인다"
         timestamptz inspected_at
         timestamptz resolved_at
+        timestamptz reminded_at "신고자가 다시 알려요를 마지막으로 누른 시각, 7일에 한 번"
         timestamptz created_at
     }
 

@@ -492,6 +492,7 @@ CREATE TABLE public.reports (
     inspected_at timestamp with time zone,
     resolved_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    reminded_at timestamp with time zone,
     CONSTRAINT reports_category_check CHECK ((category = ANY (ARRAY['leaning'::text, 'broken_branch'::text, 'pest'::text, 'withering'::text, 'other'::text]))),
     CONSTRAINT reports_inspected_at CHECK (((status = 'pending'::text) OR (inspected_at IS NOT NULL))),
     CONSTRAINT reports_record_type_check CHECK ((record_type = 'report'::text)),
@@ -1544,4 +1545,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261201170000'),
     ('20261201190000'),
     ('20261206120000'),
-    ('20261207120000');
+    ('20261207120000'),
+    ('20261208120000');
