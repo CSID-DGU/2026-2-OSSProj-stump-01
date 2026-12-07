@@ -3,7 +3,7 @@ import TopBar from '../components/TopBar'
 import MonthRing from '../components/MonthRing'
 import InstallHint from '../components/InstallHint'
 import { daysInThisMonth, todayKey } from '../lib/date'
-import { formatMinutes, reportLabel } from '../content/recordOptions'
+import { formatMinutes, reportLabel, VERIFICATION_LABEL } from '../content/recordOptions'
 import { formatSessions } from '../lib/timeSessions'
 import { photoUrl, type ApiRecord, type RecordReward } from '../lib/api'
 
@@ -60,6 +60,12 @@ export default function RecordSaved({ record, treeName, agency, daysBefore, days
                 <span>사진</span>
                 <span className="tc-row__value">{record.photos.length > 0 ? `${record.photos.length}장` : '없음'}</span>
               </div>
+              {record.verification !== 'none' && (
+                <div className="tc-row">
+                  <span>위치</span>
+                  <span className="tc-row__value">{VERIFICATION_LABEL[record.verification]}</span>
+                </div>
+              )}
               <div className="tc-row">
                 <span>봉사시간</span>
                 <span className="tc-row__value tc-row__value--earth">월간 보고서를 내고 구청이 승인하면 기록돼요</span>

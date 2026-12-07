@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageTitle from '../components/PageTitle'
+import ArrivalCheck from '../components/ArrivalCheck'
 import SpeciesIcon from '../components/SpeciesIcon'
 import WeatherToday from '../components/WeatherToday'
 import { formatMinutes } from '../content/recordOptions'
-import { api, ApiError, type ApiRecord, type MyApplication } from '../lib/api'
+import { api, ApiError, type ApiRecord, type MyApplication, type TreeArrival } from '../lib/api'
 import { currentMonthKey, todayKey } from '../lib/date'
 import { daysBetween, myActiveTrees, summarizeMonth } from '../lib/homeSummary'
 import { useAuth } from '../store/authStore'
@@ -24,16 +25,18 @@ export default function HomePage() {
 
   const [applications, setApplications] = useState<MyApplication[] | null>(null)
   const [records, setRecords] = useState<ApiRecord[] | null>(null)
+  const [arrivals, setArrivals] = useState<TreeArrival[]>([]) // 오늘 위치를 확인한 나무
   const [error, setError] = useState('')
 
   useEffect(() => {
     refreshNotifications() // 새 알림이 있으면 맨 위에 알려 준다 (#41)
     let alive = true
-    Promise.all([api.myApplications(), api.myRecords()])
-      .then(([a, r]) => {
+    Promise.all([api.myApplications(), api.myRecords(), api.arrivalsToday().catch(() => ({ arrivals: [] }))])
+      .then(([a, r, today]) => {
         if (!alive) return
         setApplications(a.applications)
         setRecords(r.records)
+        setArrivals(today.arrivals)
       })
       .catch((e) => {
         if (alive) setError(e instanceof ApiError ? e.message : '내 활동을 불러오지 못했어요.')
@@ -113,6 +116,19 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* 나무 앞에서 누르는 위치 확인: 오늘 도착으로 남아 기록이 '현장 확인'이 된다 */}
+      {loaded && trees.length > 0 && (
+        <ArrivalCheck
+          done={arrivals
+            .flatMap((a) => {
+              const t = trees.find((x) => x.id === a.treeId)
+              return t ? [{ name: t.name, arrivedAt: a.arrivedAt }] : []
+            })
+            .sort((x, y) => x.arrivedAt.localeCompare(y.arrivedAt))}
+          onConfirmed={(list) => setArrivals((prev) => [...prev.filter((p) => !list.some((l) => l.treeId === p.treeId)), ...list])}
+        />
+      )}
+
       {/* 내가 돌보는 나무 */}
       {loaded && (
         <section className="home-section" aria-labelledby="home-trees">
@@ -134,6 +150,7 @@ export default function HomePage() {
                 let meta = '이번 달 기록 없음'
                 if (gap === 0) meta = '오늘 기록'
                 else if (gap !== null) meta = `${gap}일 전 기록`
+                const arrivedAt = arrivals.find((a) => a.treeId === t.id)?.arrivedAt
                 // 줄 앞 잎 그림 + 아래 줄에 "누르면 이야기·나이테를 본다"는 안내
                 return (
                   <Link key={t.id} className="menu__item home-tree" to={`/trees/${t.id}`}>
@@ -142,7 +159,8 @@ export default function HomePage() {
                       <span className="home-tree__text">
                         <span className="tc-tree__name">{t.name}</span>
                         <span className="tc-tree__meta">
-                          <span className={quiet && gap !== 0 ? 'tc-tree__meta--danger' : undefined}>{meta}</span> · 이야기·나이테 보기
+                          <span className={quiet && gap !== 0 ? 'tc-tree__meta--danger' : undefined}>{meta}</span>
+                          {arrivedAt && ' · ✓ 위치 확인'} · 이야기·나이테 보기
                         </span>
                       </span>
                     </span>

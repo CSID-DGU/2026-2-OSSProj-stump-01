@@ -397,7 +397,7 @@ export type ApiRecord = {
   memo: string | null
   photos: string[]
   location: { lat: number; lng: number } | null
-  verification: 'none' | 'location' | 'photo' // 기록 검증(#13): 위치 확인 / 사진 확인 / 없음(신고)
+  verification: 'none' | 'location' | 'photo' // 기록 검증(#13): location 사진+현장 확인 / photo 사진만(위치 확인 안 됨) / none 신고
   monthlyReportId: number | null
   report: { category: string; urgency: 'low' | 'high'; status: 'pending' | 'inspecting' | 'resolved' } | null
   tree: { id: number; code: string | null; name: string; species: string; district: string; dong: string | null; roadName: string | null }
@@ -546,6 +546,12 @@ export const api = {
   // 내 기록 한 달 (기본 이번 달, 최신순). 활동 기록과 이상 신고
   myRecords: (month?: string) => get<{ month: string; records: ApiRecord[] }>(`/records/me${month ? `?month=${month}` : ''}`),
 
+  // 홈의 위치 확인: 나무를 고르지 않고 지금 위치만 보낸다. 서버가 내 나무 중 30m 안의 나무를 찾아 도착 확인으로 남긴다
+  checkMyLocation: (at: { lat: number; lng: number; accuracy: number }) => post<NearbyArrival>('/records/arrivals/nearby', at),
+
+  // 오늘 내가 도착 확인한 나무들
+  arrivalsToday: () => get<{ date: string; arrivals: TreeArrival[] }>('/records/arrivals/today'),
+
   // 날짜별 활동 기록·이상 신고 만들기 (#5). 사진은 3장까지. 활동 기록은 그 나무의 돌보미만(403), 날짜는 서버가 오늘로 정한다
   createRecord: (input: NewRecord) => post<ApiRecord>('/records', recordForm(input)),
 
@@ -641,4 +647,14 @@ export const api = {
 
   // 퀴즈 제출·채점. 통과하면 교육 이수가 기록된다. choice는 받은 choices의 원래 위치(0부터)
   submitQuiz: (answers: { questionId: string; choice: number }[]) => post<QuizResult>('/education/quiz', { answers }),
+}
+
+// 도착 확인 (나무 앞에서 누른 날, 서버가 받은 시각)
+export type TreeArrival = { treeId: number; arrivedAt: string }
+
+// 홈 위치 확인 결과: confirmed 확인됨 / far 가장 가까운 내 나무가 멀다 / blurry 위치 오차가 크다 / no_trees 오늘 돌볼 나무가 없다
+export type NearbyArrival = {
+  result: 'confirmed' | 'far' | 'blurry' | 'no_trees'
+  arrivals: (TreeArrival & { name: string })[]
+  nearest: { treeId: number; name: string; distanceM: number } | null
 }
