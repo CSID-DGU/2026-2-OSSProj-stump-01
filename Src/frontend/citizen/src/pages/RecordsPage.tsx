@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageTitle from '../components/PageTitle'
+import RecordButton from '../components/RecordButton'
 import { formatMinutes, reportLabel, VERIFICATION_LABEL } from '../content/recordOptions'
 import { formatSessions } from '../lib/timeSessions'
 import { api, ApiError, type ApiRecord, type MyMonthlyReport } from '../lib/api'
@@ -122,9 +123,7 @@ export default function RecordsPage() {
       )}
 
       <div className="page-bottom">
-        <Link className="tc-btn tc-btn--primary" to="/records/new">
-          오늘 돌봄 기록하기
-        </Link>
+        <RecordButton />
       </div>
     </div>
   )

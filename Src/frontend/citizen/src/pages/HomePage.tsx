@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import PageTitle from '../components/PageTitle'
 import ArrivalCheck from '../components/ArrivalCheck'
+import RecordButton from '../components/RecordButton'
 import SpeciesIcon from '../components/SpeciesIcon'
 import WeatherToday from '../components/WeatherToday'
 import { formatMinutes } from '../content/recordOptions'
@@ -183,9 +184,7 @@ export default function HomePage() {
 
       <div className="page-bottom">
         {trees.length > 0 ? (
-          <Link className="tc-btn tc-btn--primary" to="/records/new">
-            오늘 돌봄 기록하기
-          </Link>
+          <RecordButton />
         ) : (
           <Link className="tc-btn tc-btn--primary" to="/map">
             돌볼 나무 찾기
