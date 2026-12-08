@@ -174,25 +174,25 @@ export default function HomePage() {
 
       <div className="page-bottom">
         {trees.length > 0 ? (
-          <>
-            <Link className="tc-btn tc-btn--primary" to="/records/new">
-              오늘 돌봄 기록하기
-            </Link>
-            {/* 신고 기능인 걸 알 수 있게 테두리 버튼 + "신고" 이름 */}
-            <Link className="tc-btn tc-btn--outline home-report-btn" to="/records/new?type=report">
-              <svg className="home-report-btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3 2 20h20z" />
-                <path d="M12 10v4M12 17h.01" />
-              </svg>
-              나무 이상 신고하기
-            </Link>
-            <p className="caption home-report-help">나무가 아파 보이면 사진과 함께 구청에 알려요</p>
-          </>
+          <Link className="tc-btn tc-btn--primary" to="/records/new">
+            오늘 돌봄 기록하기
+          </Link>
         ) : (
           <Link className="tc-btn tc-btn--primary" to="/map">
             돌볼 나무 찾기
           </Link>
         )}
+        {/* 신고는 돌보미가 아니어도 할 수 있다(서버도 시민 계정이면 받는다). 나무가 없는 신규 가입자도 알 수 있게 늘 보인다 */}
+        <Link className="tc-btn tc-btn--outline home-report-btn" to="/records/new?type=report">
+          <svg className="home-report-btn__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 3 2 20h20z" />
+            <path d="M12 10v4M12 17h.01" />
+          </svg>
+          나무 이상 신고하기
+        </Link>
+        <p className="caption home-report-help">
+          {trees.length > 0 ? '나무가 아파 보이면 사진과 함께 구청에 알려요' : '돌보미가 아니어도 나무가 아파 보이면 구청에 알릴 수 있어요'}
+        </p>
       </div>
     </div>
   )
