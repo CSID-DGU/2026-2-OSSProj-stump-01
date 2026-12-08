@@ -120,6 +120,15 @@ describe('PATCH /admin/applications/:id', () => {
     const notes = await notificationsOf(citizen.id);
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({ type: 'application_result', tree_id: myTree, title: '돌보미 신청이 승인되었어요' });
+    // 승인 알림에서 교육을 안내한다(#209). 교육을 마쳐야 활동을 기록할 수 있다
+    expect(notes[0].body).toContain('돌보미 교육');
+  });
+
+  it('승인으로 만든 신청은 교육 면제가 아니다(교육을 마쳐야 기록한다)', async () => {
+    const id = await createApplication({ userId: citizen.id, treeId: myTree });
+    await request(api).patch(`/admin/applications/${id}`).set(auth(officer.token)).send({ status: 'approved' });
+    const { rows } = await getPool().query('SELECT education_waived FROM caregiver_applications WHERE id = $1', [id]);
+    expect(rows[0]).toEqual({ education_waived: false });
   });
 
   it('반려는 사유가 필요하다', async () => {

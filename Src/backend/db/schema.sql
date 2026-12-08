@@ -124,6 +124,7 @@ CREATE TABLE public.caregiver_applications (
     activity_plan text,
     organization_intro text,
     agreed_at timestamp with time zone,
+    education_waived boolean DEFAULT false NOT NULL,
     CONSTRAINT caregiver_applications_headcount_check CHECK ((headcount > 0)),
     CONSTRAINT caregiver_applications_participation_type_check CHECK ((participation_type = ANY (ARRAY['individual'::text, 'company'::text, 'civic_group'::text, 'religious_group'::text, 'village_community'::text, 'other'::text]))),
     CONSTRAINT caregiver_applications_period CHECK ((period_end >= period_start)),
@@ -1546,4 +1547,5 @@ INSERT INTO public.schema_migrations (version) VALUES
     ('20261201190000'),
     ('20261206120000'),
     ('20261207120000'),
-    ('20261208120000');
+    ('20261208120000'),
+    ('20261208140000');

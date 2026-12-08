@@ -6,7 +6,9 @@
 //   하루 1건(#198): 같은 사람·같은 나무·같은 날 활동 기록은 하나만 남긴다(나이테 두께를 부풀리지 않게, 월간 보고서도 날짜 단위).
 //   하루에 여러 번 나눠 돌봤으면 시간대(sessions, "08:00-08:20")를 여러 개 보내고, 활동 시간은 시간대 길이의 합으로 정한다.
 //   시간대 없이 활동 시간(durationMin)만 보내는 이전 화면의 요청도 받는다.
-// - 이상 신고(type=report): 로그인한 시민이면 누구나 한다. '확인 필요'(pending)로 그 나무 관리청의 신고 처리 큐에 들어간다.
+//   교육 이수(#209): 돌보미 교육을 이수했거나 교육 면제로 표시된 신청(이 조건이 생기기 전에 승인된 신청)이어야 한다.
+//   아니면 403 EDUCATION_REQUIRED. 홈 위치 확인(/arrivals/nearby)도 같다.
+// - 이상 신고(type=report): 로그인한 시민이면 누구나 한다. 교육 이수와 상관없다(이수 여부는 신뢰도 표시에만 쓴다). '확인 필요'(pending)로 그 나무 관리청의 신고 처리 큐에 들어간다.
 //   공개 게시판처럼 보여 주지 않고, 상태 변경·조치 완료 알림은 구청-BE가 한다(CLAUDE.md 경계 규칙).
 // 사진은 multipart/form-data 의 photos 칸으로 3장까지 받는다(common/uploads.ts).
 import { Router } from 'express';
@@ -31,6 +33,7 @@ const TIME_ZONE = 'Asia/Seoul'; // 활동일·"이번 달"은 한국 시간 달�
 const LOCATION_CHECK_DISTANCE_M = 30; // 위치 확인 거리: 내 위치가 나무에서 이 안이면 현장으로 본다 (임시값 #59)
 const MAX_LOCATION_ACCURACY_M = 30; // 휴대폰이 알려 준 위치 오차 반경이 이보다 크면 위치를 믿지 않는다(위치 확인 안 됨) (임시값 #59)
 const REMIND_INTERVAL_DAYS = 7; // 같은 신고에 "다시 알려요"를 다시 누를 수 있기까지의 날 수 (임시값 #59)
+const EDUCATION_REQUIRED_MESSAGE = '돌보미 교육을 마쳐야 활동을 기록할 수 있다.'; // 시민 웹은 code(EDUCATION_REQUIRED)로 교육 안내를 띄운다
 
 // 신고 유형 → 긴급도. 시민이 고르지 않고 유형으로 정한다(db/ERD.md "신고 유형과 긴급도").
 const URGENCY_BY_CATEGORY = {
@@ -310,13 +313,15 @@ recordsRouter.post('/', photoUpload(), async (req, res) => {
       if (body.type === 'activity') {
         const today = seoulToday();
         // 신청서 줄을 잠가, 같은 사람이 같은 나무에 동시에 두 번 저장해도(버튼 두 번 누름) 하루 1건 확인이 차례로 돈다
-        const { rowCount } = await db.query(
-          `SELECT 1 FROM caregiver_applications
-           WHERE user_id = $1 AND tree_id = $2 AND status = 'approved' AND $3::date BETWEEN period_start AND period_end
-           FOR UPDATE`,
+        const { rows: approved } = await db.query<{ cleared: boolean }>(
+          `SELECT (u.education_completed_at IS NOT NULL OR a.education_waived) AS cleared
+           FROM caregiver_applications a JOIN users u ON u.id = a.user_id
+           WHERE a.user_id = $1 AND a.tree_id = $2 AND a.status = 'approved' AND $3::date BETWEEN a.period_start AND a.period_end
+           FOR UPDATE OF a`,
           [userId, body.treeId, today],
         );
-        if (!rowCount) throw new HttpError(403, 'FORBIDDEN', '이 나무의 승인된 돌보미만 활동 기간 안에 기록할 수 있다.');
+        if (approved.length === 0) throw new HttpError(403, 'FORBIDDEN', '이 나무의 승인된 돌보미만 활동 기간 안에 기록할 수 있다.');
+        if (!approved.some((a) => a.cleared)) throw new HttpError(403, 'EDUCATION_REQUIRED', EDUCATION_REQUIRED_MESSAGE);
 
         // 하루 1건 (#198)
         const { rowCount: already } = await db.query(
@@ -409,14 +414,18 @@ recordsRouter.post('/arrivals/nearby', async (req, res) => {
   const body = nearbyArrivalBody.parse(req.body);
   const today = seoulToday();
   const result = await withTransaction(async (db) => {
-    const { rows: mine } = await db.query<{ id: string; name: string; distance: number }>(
+    const { rows: approved } = await db.query<{ id: string; name: string; distance: number; cleared: boolean }>(
       `SELECT t.id, ${treeNameSql('t')} AS name,
-              ST_Distance(t.location, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography) AS distance
-       FROM caregiver_applications a JOIN trees t ON t.id = a.tree_id
+              ST_Distance(t.location, ST_SetSRID(ST_MakePoint($3, $2), 4326)::geography) AS distance,
+              (u.education_completed_at IS NOT NULL OR a.education_waived) AS cleared
+       FROM caregiver_applications a JOIN trees t ON t.id = a.tree_id JOIN users u ON u.id = a.user_id
        WHERE a.user_id = $1 AND a.status = 'approved' AND $4::date BETWEEN a.period_start AND a.period_end
        ORDER BY distance, t.id`,
       [userId, body.lat, body.lng, today],
     );
+    // 오늘 돌볼 나무가 있는데 교육 때문에 하나도 기록할 수 없으면 알려 준다(#209). 일부만 막혔으면 기록할 수 있는 나무만 쓴다
+    if (approved.length > 0 && !approved.some((t) => t.cleared)) throw new HttpError(403, 'EDUCATION_REQUIRED', EDUCATION_REQUIRED_MESSAGE);
+    const mine = approved.filter((t) => t.cleared);
     const nearest = mine[0] ? { treeId: Number(mine[0].id), name: mine[0].name, distanceM: Math.round(mine[0].distance) } : null;
     if (!nearest) return { result: 'no_trees' as const, arrivals: [], nearest };
     if (body.accuracy > MAX_LOCATION_ACCURACY_M) return { result: 'blurry' as const, arrivals: [], nearest };

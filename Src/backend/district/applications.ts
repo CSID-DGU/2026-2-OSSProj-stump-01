@@ -165,7 +165,8 @@ function resultNotification(app: ApplicationView) {
   if (app.status === 'approved') {
     return {
       title: '돌보미 신청이 승인되었어요',
-      body: `${tree} 돌보미로 승인되었어요. 활동 기간: ${app.periodStart} ~ ${app.periodEnd}`,
+      // 교육을 마쳐야 활동을 기록할 수 있다(#209). 이미 마친 돌보미도 읽으니 "아직이라면"으로 쓴다
+      body: `${tree} 돌보미로 승인되었어요. 활동 기간: ${app.periodStart} ~ ${app.periodEnd}. 돌보미 교육을 아직 마치지 않았다면 교육을 마쳐야 활동을 기록할 수 있어요.`,
     };
   }
   return {

@@ -94,6 +94,7 @@ erDiagram
         text activity_plan "활동계획 (별첨 2)"
         text organization_intro "기업·단체 소개 (별첨 1, 선택)"
         timestamptz agreed_at "참여 안내 사항 동의 시각"
+        boolean education_waived "true=교육 면제(교육 조건이 생기기 전에 승인된 신청), 기본 false"
         text reject_reason "반려 사유"
         bigint reviewed_by FK "심사한 구청 담당자"
         timestamptz reviewed_at
@@ -437,4 +438,5 @@ DB에는 영어 코드로 저장하고, 화면에는 한국어로 보여 준다.
 - 신청서 항목(`motivation` 외), 활동 선택 항목(`records.activity_kind`의 값), 배지 코드는 구청 양식 확인(#59) 후 설정 파일로 정한다. DB에는 CHECK를 걸지 않는다.
 - 기상 데이터는 서울 관측소 1곳(`region = 'seoul'`)으로 시작한다. 자치구별 값이 필요하면 방재기상관측(AWS) 자료를 따로 검토한다.
 - 교육·퀴즈(#10)는 퀴즈를 통과하면 `users.education_completed_at`만 채운다(이미 있으면 처음 시각 유지). 응시 기록 테이블은 두지 않는다. 문제은행은 `Src/content/quiz-bank.json`이다.
+- **교육 이수 조건**(마이그레이션 20261208140000, #209): 승인된 돌보미는 교육을 이수(`users.education_completed_at`)해야 활동을 기록한다(`POST /records` activity, `POST /records/arrivals/nearby`). 이상 신고는 교육과 상관없다. `caregiver_applications.education_waived`는 이 조건이 생기기 전에 승인된 신청(`approved`·`ended`)을 `true`로 두어, 그 신청은 교육 없이 기록한다. 앞으로 승인하는 신청은 `false`다. 한 사람이 이수하면 그 사람의 모든 신청에 적용된다.
 - 이 ERD에 넣지 않은 기능(타임캡슐)은 담당자가 테이블을 추가할 때 이 문서에 이어서 적는다.
