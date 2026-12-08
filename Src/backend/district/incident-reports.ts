@@ -175,12 +175,12 @@ async function notifyResolved(db: Db, incident: IncidentView): Promise<void> {
 // ── 라우터 (/admin/incident-reports) ──
 export const incidentReportsRouter = Router();
 
-// 목록: 미처리(확인 필요·현장 확인)는 오래 기다린 순(경과일순), 조치 완료는 최근 완료 순
+// 목록: 미처리(확인 필요·현장 확인)는 긴급 신고를 먼저, 같은 긴급도 안에서는 오래 기다린 순(경과일순). 조치 완료는 최근 완료 순
 incidentReportsRouter.get('/', async (req, res) => {
   const { agency } = officerOf(req);
   const { status, limit, offset, organizationId } = listQuery.parse(req.query);
   const where = status === 'unresolved' ? `p.status <> 'resolved'` : `p.status = '${status}'`; // status는 zod enum으로 검증된 값
-  const order = status === 'resolved' ? 'p.resolved_at DESC, p.id DESC' : 'p.created_at ASC, p.id ASC';
+  const order = status === 'resolved' ? 'p.resolved_at DESC, p.id DESC' : `(p.urgency = 'high') DESC, p.created_at ASC, p.id ASC`;
 
   const pool = getPool();
   await findOrganization(pool, organizationId); // 없는 단체면 404
