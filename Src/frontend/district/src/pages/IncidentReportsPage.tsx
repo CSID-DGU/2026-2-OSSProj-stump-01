@@ -1,4 +1,4 @@
-// 신고 처리 (#29). 이 관리청에 배정된 이상 신고를 오래 기다린 순으로 보고, 확인 필요 → 현장 확인 → 조치 완료로 처리한다.
+// 신고 처리 (#29). 이 관리청에 배정된 이상 신고를 긴급 먼저·오래 기다린 순으로 보고, 확인 필요 → 현장 확인 → 조치 완료로 처리한다.
 // 신고는 공개 게시하지 않는다. 조치 완료하면 조치 내용이 신고자와 그 나무의 돌보미에게만 알림으로 간다(백엔드 #21).
 import { useState } from 'react';
 import { ApiError } from '../api/client';
@@ -51,7 +51,7 @@ export function IncidentReportsPage() {
         <div>
           <h1 className={ui.title}>신고 처리</h1>
           <p className={ui.lead}>
-            이 관리청에 배정된 이상 신고입니다. 신고는 공개되지 않고, 조치 결과는 신고자와 그 나무 돌보미에게만 알림으로 갑니다.
+            이 관리청에 배정된 이상 신고입니다. 처리 전 신고는 긴급을 먼저, 같은 긴급도 안에서는 오래 기다린 순으로 보여 줍니다. 신고는 공개되지 않고, 조치 결과는 신고자와 그 나무 돌보미에게만 알림으로 갑니다.
           </p>
         </div>
         <OrgFilter value={organizationId} onChange={setOrganization} />

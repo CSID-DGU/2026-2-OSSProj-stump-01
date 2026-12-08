@@ -1,6 +1,6 @@
 // 상부 보고 내려받기 (#78). 월간 상부 보고와 연말 표창 대상을 화면에서 미리 보고 엑셀(CSV)로 내려받는다.
 // 미리보기와 파일은 같은 API(#73)에서 오므로 숫자가 같다. 집계 규칙은 백엔드가 정하고 화면은 보여 주기만 한다.
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useDashboard } from '../api/dashboard';
 import {
@@ -116,10 +116,22 @@ function countCell(row: ExportRegionCounts, col: (typeof REGION_COLUMNS)[number]
   return col.minutes ? formatMinutes(value) : value.toLocaleString('ko-KR');
 }
 
+/** 그 달에 활동·신고·봉사 인정이 하나라도 있는 동인지 (나무만 있는 동은 아니다) */
+function hasActivity(row: ExportRegionCounts) {
+  return row.activityRecords > 0 || row.volunteerMinutes > 0 || row.incidentsReceived > 0 || row.incidentsResolved > 0;
+}
+
 function MonthlySection(props: { month: string; onMonthChange: (month: string) => void; organizationId: number | null }) {
   const { month, organizationId } = props;
   const { data, error, loading } = useAsync(() => getMonthlyExport({ month, organizationId }), [month, organizationId]);
   const download = useDownload(() => downloadMonthlyExport({ month, organizationId }));
+  // 활동 있는 동만 보기: 화면에서 줄만 거른다. 합계와 내려받는 파일은 그대로다.
+  const [activeOnly, setActiveOnly] = useState(false);
+  const regions = useMemo(
+    () => (data ? (activeOnly ? data.regions.filter(hasActivity) : data.regions) : []),
+    [data, activeOnly],
+  );
+  const hiddenCount = data ? data.regions.length - regions.length : 0;
 
   const thisMonth = currentMonth();
   const months = Array.from({ length: MONTH_OPTIONS }, (_, i) => addMonths(thisMonth, -i));
@@ -138,6 +150,10 @@ function MonthlySection(props: { month: string; onMonthChange: (month: string) =
           </p>
         </div>
         <div className={styles.controls}>
+          <label className={styles.check}>
+            <input type="checkbox" checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)} />
+            활동 있는 동만 보기
+          </label>
           <label className={styles.control} htmlFor="monthly-month">
             <span>달</span>
             <select id="monthly-month" className={styles.select} value={month} onChange={(e) => props.onMonthChange(e.target.value)}>
@@ -168,7 +184,7 @@ function MonthlySection(props: { month: string; onMonthChange: (month: string) =
 
       {data && (
         <>
-          <div className={styles.tableWrap}>
+          <div className={`${styles.tableWrap} ${styles.regionWrap}`}>
             <table className={ui.table}>
               <thead>
                 <tr>
@@ -182,14 +198,14 @@ function MonthlySection(props: { month: string; onMonthChange: (month: string) =
                 </tr>
               </thead>
               <tbody>
-                {data.regions.length === 0 && (
+                {regions.length === 0 && (
                   <tr>
                     <td colSpan={REGION_COLUMNS.length + 2} className={ui.muted}>
-                      이 관리청에 등록된 나무가 없습니다.
+                      {data.regions.length === 0 ? '이 관리청에 등록된 나무가 없습니다.' : '이 달에 활동한 동이 없습니다.'}
                     </td>
                   </tr>
                 )}
-                {data.regions.map((r) => (
+                {regions.map((r) => (
                   <tr key={`${r.district}-${r.dong ?? ''}`}>
                     <td>{r.district}</td>
                     <td>{r.dong ?? '(동 정보 없음)'}</td>
@@ -213,7 +229,12 @@ function MonthlySection(props: { month: string; onMonthChange: (month: string) =
               </tfoot>
             </table>
           </div>
-          <p className={ui.hint}>합계의 사람 수(돌보미, 봉사 인정 인원)는 여러 동에서 활동한 사람을 한 번만 셉니다.</p>
+          {activeOnly && hiddenCount > 0 && (
+            <p className={ui.hint}>활동 없는 동 {hiddenCount}곳을 숨겼습니다. 합계와 내려받는 파일에는 모든 동이 들어갑니다.</p>
+          )}
+          <p className={ui.hint}>
+            “(동 정보 없음)”은 나무 위치에 동 정보가 없는 나무를 모은 줄입니다. 합계의 사람 수(돌보미, 봉사 인정 인원)는 여러 동에서 활동한 사람을 한 번만 셉니다.
+          </p>
 
           <div className={styles.summary}>
             <div>

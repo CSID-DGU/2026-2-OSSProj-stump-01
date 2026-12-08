@@ -69,6 +69,32 @@
   overflow-x: auto;
 }
 
+/* 동이 많은 표는 높이를 제한하고 머리글·합계를 고정해, 스크롤해도 열 이름과 합계가 보인다 */
+.regionWrap {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.regionWrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface);
+}
+.regionWrap tfoot td {
+  position: sticky;
+  bottom: 0;
+  background: var(--color-surface);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
 .totalRow td {
   font-weight: 700;
   border-top: 1px solid var(--color-text);
