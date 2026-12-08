@@ -50,7 +50,7 @@ export default function QuizPage() {
       setResult(r)
       // 통과하면 "나" 탭의 교육 이수 표시가 바로 바뀌게 로그인 정보도 고친다
       if (r.educationCompletedAt && auth.status === 'signed-in' && !auth.user.educationCompleted) {
-        updateSignedInUser({ ...auth.user, educationCompleted: true })
+        updateSignedInUser({ ...auth.user, educationCompleted: true, educationRequired: false })
       }
       window.scrollTo(0, 0)
     } catch (e) {

@@ -19,6 +19,8 @@ const QUIET_DAYS = 7
 export default function HomePage() {
   const auth = useAuth()
   const nickname = auth.status === 'signed-in' ? auth.user.nickname : ''
+  // 승인됐는데 돌보미 교육 전이면 활동을 기록할 수 없다(서버가 막는다). 교육으로 이어 준다
+  const educationRequired = auth.status === 'signed-in' && auth.user.educationRequired
   const { unreadCount } = useNotifications()
   const today = todayKey()
   const month = Number(currentMonthKey().slice(5))
@@ -57,6 +59,13 @@ export default function HomePage() {
         title={summary && summary.activityDays > 0 ? `이번 달 ${summary.activityDays}일 돌봤어요` : `${nickname} 님, 안녕하세요`}
         description={trees.length > 0 ? `돌보는 나무 ${trees.length}그루` : '오늘 나무 곁에서 할 일을 확인해 보세요.'}
       />
+
+      {educationRequired && (
+        <Link className="menu__item home-alert" to="/education">
+          <span className="home-alert__label">돌보미 교육을 마쳐야 활동을 기록할 수 있어요</span>
+          <span className="tc-row__value tc-row__value--earth">교육 받기</span>
+        </Link>
+      )}
 
       {unreadCount > 0 && (
         // 누르는 줄인 걸 알 수 있게 '기록'·'나' 화면 메뉴처럼 테두리 + › 로 둔다
@@ -117,7 +126,7 @@ export default function HomePage() {
       )}
 
       {/* 나무 앞에서 누르는 위치 확인: 오늘 도착으로 남아 기록이 '현장 확인'이 된다 */}
-      {loaded && trees.length > 0 && (
+      {loaded && trees.length > 0 && !educationRequired && (
         <ArrivalCheck
           done={arrivals
             .flatMap((a) => {
