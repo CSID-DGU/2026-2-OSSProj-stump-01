@@ -56,6 +56,7 @@ export type UserView = {
   role: 'citizen' | 'officer';
   agency: string | null; // 구청 담당자의 소속 관리청
   educationCompleted: boolean; // 돌보미 교육 이수 여부(#10)
+  educationRequired: boolean; // 교육을 마쳐야 활동을 기록할 수 있는 상태인지(#209). 시민 웹이 교육 안내를 띄우는 기준
   photoUrl: string | null; // 본인이 고른 프로필 사진
   profile: {
     realName: string | null; // 돌보미 신청 때 적은 값(다음 신청 때 바뀐다)
@@ -73,6 +74,7 @@ type UserRow = {
   role: 'citizen' | 'officer';
   agency: string | null;
   education_completed_at: Date | null;
+  education_required: boolean;
   real_name: string | null;
   birth_date: string | null;
   phone: string | null;
@@ -81,8 +83,13 @@ type UserRow = {
   profile_photo_url: string | null;
 };
 
-const USER_COLUMNS = `id, email, nickname, role, agency, education_completed_at, real_name,
-  to_char(birth_date, 'YYYY-MM-DD') AS birth_date, phone, postal_code, address, profile_photo_url`;
+// education_required: 교육을 이수하지 않았고, 활동 기간이 안 끝난 승인 신청 중 교육 면제가 아닌 것이 있으면 true (#209)
+const USER_COLUMNS = `id, email, nickname, role, agency, education_completed_at,
+  (education_completed_at IS NULL AND EXISTS (
+     SELECT 1 FROM caregiver_applications a
+     WHERE a.user_id = users.id AND a.status = 'approved' AND NOT a.education_waived
+       AND a.period_end >= (now() AT TIME ZONE 'Asia/Seoul')::date)) AS education_required,
+  real_name, to_char(birth_date, 'YYYY-MM-DD') AS birth_date, phone, postal_code, address, profile_photo_url`;
 
 // 비밀번호 해시는 절대 응답에 넣지 않는다
 function toView(r: UserRow): UserView {
@@ -93,6 +100,7 @@ function toView(r: UserRow): UserView {
     role: r.role,
     agency: r.agency,
     educationCompleted: r.education_completed_at !== null,
+    educationRequired: r.education_required,
     photoUrl: r.profile_photo_url, // 본인 응답에만 담는다
     profile: {
       realName: r.real_name,

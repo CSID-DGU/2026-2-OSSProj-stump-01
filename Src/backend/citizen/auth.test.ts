@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { closePool, getPool } from '../common/db.js';
-import { resetData } from '../test/fixtures.js';
+import { createApplication, createTree, createUser, resetData } from '../test/fixtures.js';
 import { hashPassword, verifyPassword } from './auth.js';
 
 const api = createApp();
@@ -43,6 +43,7 @@ describe('POST /auth/signup', () => {
       role: 'citizen',
       agency: null,
       educationCompleted: false,
+      educationRequired: false,
       photoUrl: null,
       profile: { realName: null, birthDate: null, phone: null, postalCode: null, address: null },
     });
@@ -105,6 +106,44 @@ describe('POST /auth/login, GET /auth/me', () => {
     );
     const login = await request(api).post('/auth/login').send({ email: 'officer@test.local', password: 'password123' });
     expect(login.body.user).toMatchObject({ id: rows[0]!.id, role: 'officer', agency: '중구' });
+  });
+});
+
+describe('GET /auth/me 의 educationRequired (#209)', () => {
+  let me: { id: number; token: string };
+  let officerId: number;
+  let treeId: number;
+  const required = async () => (await request(api).get('/auth/me').set(auth(me.token))).body.educationRequired;
+
+  beforeEach(async () => {
+    me = await createUser();
+    officerId = (await createUser({ role: 'officer' })).id;
+    treeId = await createTree({ agency: '중구' });
+  });
+
+  it('승인된 신청이 없으면(신청만 했거나 반려) false 다. 교육이 필요한 건 승인된 돌보미뿐이다', async () => {
+    expect(await required()).toBe(false);
+    await createApplication({ userId: me.id, treeId, status: 'pending' });
+    expect(await required()).toBe(false);
+  });
+
+  it('활동 기간이 안 끝난 승인 신청이 있고 교육을 이수하지 않았으면 true, 이수하면 false 다', async () => {
+    await createApplication({ userId: me.id, treeId, status: 'approved', reviewedBy: officerId });
+    expect(await required()).toBe(true);
+
+    await getPool().query('UPDATE users SET education_completed_at = now() WHERE id = $1', [me.id]);
+    expect(await required()).toBe(false);
+  });
+
+  it('교육 면제로 승인된 신청뿐이면 false 다', async () => {
+    await createApplication({ userId: me.id, treeId, status: 'approved', reviewedBy: officerId });
+    await getPool().query('UPDATE caregiver_applications SET education_waived = true WHERE user_id = $1', [me.id]);
+    expect(await required()).toBe(false);
+  });
+
+  it('활동 기간이 이미 끝난 승인 신청은 교육을 요구하지 않는다', async () => {
+    await createApplication({ userId: me.id, treeId, status: 'approved', reviewedBy: officerId, periodStart: '2025-01-01', periodEnd: '2025-12-31' });
+    expect(await required()).toBe(false);
   });
 });
 

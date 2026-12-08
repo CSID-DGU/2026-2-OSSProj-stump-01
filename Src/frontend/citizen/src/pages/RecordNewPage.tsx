@@ -15,6 +15,7 @@ import {
   type ReportCategory,
 } from '../content/recordOptions'
 import { api, ApiError, type ApiRecord, type TimeSession } from '../lib/api'
+import { useAuth } from '../store/authStore'
 import { formatClockTime, formatKoreanDate, todayKey } from '../lib/date'
 import { formatDistance } from '../lib/geo'
 import { myActiveTrees } from '../lib/homeSummary'
@@ -33,6 +34,9 @@ type TreeOption = { id: number; name: string; agency: string; mine: boolean } //
 export default function RecordNewPage() {
   const [params, setParams] = useSearchParams()
   const mode: Mode = params.get('type') === 'report' ? 'report' : 'activity'
+  const auth = useAuth()
+  // 돌봄 기록은 돌보미 교육을 마친 뒤에 쓸 수 있다. 신고는 교육과 상관없다
+  const educationBlocked = mode === 'activity' && auth.status === 'signed-in' && auth.user.educationRequired
   const urlTreeId = Number(params.get('tree')) || null
 
   // 나무 목록과 이번 달 기록한 날 (저장 뒤 "이번 달 N일째" 계산용)
@@ -243,7 +247,14 @@ export default function RecordNewPage() {
         )}
         {trees === null && !loadError && <p className="body record-muted">내 나무를 불러오는 중이에요.</p>}
 
-        {trees !== null && options.length === 0 ? (
+        {educationBlocked ? (
+          <div className="record-empty">
+            <p className="body">돌보미 교육을 마쳐야 활동을 기록할 수 있어요. 교육 카드를 읽고 퀴즈를 통과하면 바로 기록할 수 있어요.</p>
+            <Link className="tc-link" to="/education">
+              돌보미 교육 받으러 가기
+            </Link>
+          </div>
+        ) : trees !== null && options.length === 0 ? (
           <div className="record-empty">
             <p className="body">
               {mode === 'activity'

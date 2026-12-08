@@ -1015,6 +1015,7 @@ paths:
       description: |
         multipart/form-data 로 보낸다. 사진은 photos 칸으로 3장까지(jpg·png·webp·heic, 한 장 10MB). 시민 계정만 쓸 수 있다.
         - type=activity: 그 나무에 승인된 돌보미이고 오늘이 활동 기간 안이어야 한다(아니면 403). 활동일은 서버가 오늘(한국 시간)로 정한다.
+          돌보미 교육(#209)을 이수했거나 교육 면제로 표시된 신청(이 조건이 생기기 전에 승인된 신청)이어야 한다. 아니면 403 error.code = EDUCATION_REQUIRED.
           사진 1장 이상(없으면 400 PHOTO_REQUIRED)과 한 일 설명 memo(10~200자)가 꼭 있어야 한다.
           기록 검증(#13): 보낸 lat·lng가 나무에서 30m 안이고 accuracy(위치 오차)가 30m 이하(안 보내면 따지지 않음)면 verification=location(현장 확인),
           그날 그 나무에서 도착 확인(POST /records/arrivals/nearby)을 해 두었어도 verification=location.
@@ -1022,7 +1023,7 @@ paths:
           활동 기록의 lat·lng는 확인에만 쓰고 저장하지 않는다(location은 늘 null).
           하루 1건(#198): 같은 사람·같은 나무·같은 날 활동 기록은 하나뿐이다(두 번째는 409 ALREADY_RECORDED).
           활동 시간은 sessions(시간대 여러 개)나 durationMin(이전 화면) 중 하나로 보낸다. sessions면 durationMin을 시간대 길이의 합으로 정한다.
-        - type=report: 로그인한 시민이면 누구나. '확인 필요'(pending)로 그 나무 관리청의 신고 처리 큐에 들어간다. 긴급도는 유형으로 정한다(leaning·broken_branch → high, 나머지 low).
+        - type=report: 로그인한 시민이면 누구나(교육 이수와 상관없다. 이수 여부는 신뢰도 표시에만 쓴다). '확인 필요'(pending)로 그 나무 관리청의 신고 처리 큐에 들어간다. 긴급도는 유형으로 정한다(leaning·broken_branch → high, 나머지 low).
         - 검증·권한에서 막히면 올린 사진은 지운다.
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -1070,7 +1071,7 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: 시민 계정이 아니거나, 활동 기록인데 이 나무의 승인된 돌보미(활동 기간 안)가 아님
+          description: 시민 계정이 아니거나, 활동 기록인데 이 나무의 승인된 돌보미(활동 기간 안)가 아님. 승인됐어도 돌보미 교육을 이수하지 않았고 교육 면제도 아니면 error.code = EDUCATION_REQUIRED (#209)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1090,6 +1091,7 @@ paths:
         도착 확인으로 남긴다. 위치 오차가 30m보다 크면 남기지 않는다. 좌표는 저장하지 않는다. 확인이 안 돼도 200으로 result 를 돌려준다.
         - confirmed: 확인됨(arrivals에 나무와 첫 확인 시각) / far: 가장 가까운 내 나무가 30m보다 멀다 / blurry: 위치 오차가 크다 / no_trees: 오늘 돌볼 나무가 없다
         - nearest: 가장 가까운 내 나무와 거리(m). 돌볼 나무가 없으면 null
+        - 오늘 돌볼 나무가 있는데 모두 교육 때문에 기록할 수 없으면(교육 미이수·면제 아님) 403 error.code = EDUCATION_REQUIRED (#209). 일부만 그렇다면 기록할 수 있는 나무만 확인한다
       security: [{ bearerAuth: [] }]
       requestBody:
         required: true
@@ -1130,7 +1132,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: 시민 계정이 아님
+          description: 시민 계정이 아님, 또는 돌보미 교육을 이수하지 않음(error.code = EDUCATION_REQUIRED, #209)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2187,6 +2189,7 @@ components:
         role: { type: string, enum: [citizen, officer] }
         agency: { type: [string, 'null'], description: 구청 담당자의 소속 관리청 }
         educationCompleted: { type: boolean, description: 돌보미 교육 이수 여부 }
+        educationRequired: { type: boolean, description: '교육을 마쳐야 활동을 기록할 수 있는 상태(#209). 교육을 이수하지 않았고, 활동 기간이 안 끝난 승인 신청 중 교육 면제가 아닌 것이 있으면 true. 시민 웹이 교육 안내를 띄우는 기준' }
         photoUrl: { type: [string, 'null'], description: '프로필 사진 주소(/uploads/…). 본인 응답에만 담는다' }
         profile:
           type: object

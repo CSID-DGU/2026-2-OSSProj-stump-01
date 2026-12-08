@@ -237,6 +237,7 @@ export type User = {
   role: 'citizen' | 'officer' // 시민 / 구청 담당자
   agency: string | null // 구청 담당자의 소속 관리청
   educationCompleted: boolean // 돌보미 교육 이수 여부
+  educationRequired: boolean // 교육을 마쳐야 활동을 기록할 수 있는 상태(승인됐는데 이수 전). 교육 안내를 띄우는 기준
   profile: Profile
   photoUrl: string | null // 프로필 사진. 화면에서는 photoUrl()로 감싸 쓴다
 }

@@ -32,13 +32,24 @@ beforeEach(async () => {
 });
 afterAll(closePool);
 
-/** 오늘을 포함하는 기간으로 승인된 돌보미를 만든다. */
-async function approveCaregiver(userId: number, treeId: number, period = { start: seoulDate(-30), end: seoulDate(300) }) {
+/**
+ * 오늘을 포함하는 기간으로 승인된 돌보미를 만든다.
+ * 기본은 교육을 이수한 상태다(교육 조건은 '교육 이수 후에 활동을 기록한다' 시험에서 따로 본다).
+ * educated: false 면 교육 전, waived: true 면 교육 면제(교육 조건이 생기기 전에 승인된 신청)로 만든다.
+ */
+async function approveCaregiver(
+  userId: number,
+  treeId: number,
+  period = { start: seoulDate(-30), end: seoulDate(300) },
+  opts: { educated?: boolean; waived?: boolean } = {},
+) {
+  const { educated = true, waived = false } = opts;
   await getPool().query(
-    `INSERT INTO caregiver_applications (user_id, tree_id, status, period_start, period_end, reviewed_by, reviewed_at)
-     VALUES ($1, $2, 'approved', $3, $4, $5, now())`,
-    [userId, treeId, period.start, period.end, officer.id],
+    `INSERT INTO caregiver_applications (user_id, tree_id, status, period_start, period_end, reviewed_by, reviewed_at, education_waived)
+     VALUES ($1, $2, 'approved', $3, $4, $5, now(), $6)`,
+    [userId, treeId, period.start, period.end, officer.id, waived],
   );
+  if (educated) await getPool().query('UPDATE users SET education_completed_at = COALESCE(education_completed_at, now()) WHERE id = $1', [userId]);
 }
 
 type Fields = Record<string, string | string[]>;
@@ -426,6 +437,67 @@ describe('홈 위치 확인 POST /records/arrivals/nearby', () => {
     await getPool().query('INSERT INTO tree_arrivals (user_id, tree_id, arrival_date) VALUES ($1, $2, $3)', [me.id, tree, seoulDate(-1)]);
     const res = await submit(activity(), [photo()]);
     expect(res.body.verification).toBe('photo');
+  });
+});
+
+describe('교육을 마친 뒤에 활동을 기록한다 (#209)', () => {
+  const noEducation = { educated: false };
+  const period = { start: seoulDate(-30), end: seoulDate(300) };
+  const check = async (spot: Fields) => request(api).post('/records/arrivals/nearby').set(auth(me.token)).send({ ...spot, accuracy: '10' });
+
+  it('승인됐어도 교육을 이수하지 않았으면 활동 기록은 403 EDUCATION_REQUIRED 이고 아무것도 남기지 않는다', async () => {
+    await approveCaregiver(me.id, tree, period, noEducation);
+    const filesBefore = uploadedFiles();
+
+    const res = await submit(activity(), [photo()]);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('EDUCATION_REQUIRED');
+    expect(await countRecords(me.id)).toBe(0);
+    expect(uploadedFiles()).toBe(filesBefore); // 올린 사진도 지운다
+  });
+
+  it('같은 신청이라도 교육을 이수하면 기록된다', async () => {
+    await approveCaregiver(me.id, tree, period, noEducation);
+    expect((await submit(activity(), [photo()])).status).toBe(403);
+
+    await getPool().query('UPDATE users SET education_completed_at = now() WHERE id = $1', [me.id]);
+
+    expect((await submit(activity(), [photo()])).status).toBe(201);
+  });
+
+  it('교육 면제로 표시된 신청(교육 조건이 생기기 전에 승인된 돌보미)은 교육 없이도 기록한다', async () => {
+    await approveCaregiver(me.id, tree, period, { educated: false, waived: true });
+    expect((await submit(activity(), [photo()])).status).toBe(201);
+  });
+
+  it('교육을 이수하지 않은 돌보미도 이상 신고는 할 수 있다', async () => {
+    await approveCaregiver(me.id, tree, period, noEducation);
+    const res = await submit(report(), [photo()]);
+    expect(res.status).toBe(201);
+    const { rows } = await getPool().query('SELECT is_trusted FROM reports');
+    expect(rows[0]).toEqual({ is_trusted: false }); // 이수 여부는 신뢰도 표시에만 쓴다
+  });
+
+  it('홈 위치 확인도 교육 전에는 403 EDUCATION_REQUIRED 이고 도착 확인을 남기지 않는다', async () => {
+    await approveCaregiver(me.id, tree, period, noEducation);
+
+    const res = await check(await spotNearTree(tree, 10));
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('EDUCATION_REQUIRED');
+    expect((await request(api).get('/records/arrivals/today').set(auth(me.token))).body.arrivals).toEqual([]);
+  });
+
+  it('교육을 이수했으면 홈 위치 확인이 된다. 나무가 둘이고 하나만 면제면 면제인 나무만 확인한다', async () => {
+    const otherTree = await createTree({ agency: '중구' });
+    await approveCaregiver(me.id, tree, period, { educated: false, waived: true });
+    await approveCaregiver(me.id, otherTree, period, noEducation);
+
+    const res = await check(await spotNearTree(tree, 10));
+
+    expect(res.status).toBe(200);
+    expect(res.body.arrivals.map((a: { treeId: number }) => a.treeId)).toEqual([tree]);
   });
 });
 
