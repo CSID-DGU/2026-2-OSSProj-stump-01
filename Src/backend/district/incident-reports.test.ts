@@ -48,6 +48,17 @@ describe('GET /admin/incident-reports', () => {
     expect(res.body.items[0].elapsedDays).toBeGreaterThan(res.body.items[1].elapsedDays);
   });
 
+  it('미처리 신고는 긴급을 먼저, 같은 긴급도 안에서는 오래된 순으로 준다', async () => {
+    const oldNormal = await createIncident({ userId: reporter.id, treeId: tree, category: 'other', urgency: 'low', createdAt: '2026-11-01T03:00:00Z' });
+    const newUrgent = await createIncident({ userId: reporter.id, treeId: tree, category: 'leaning', urgency: 'high', createdAt: '2026-11-10T03:00:00Z' });
+    const oldUrgent = await createIncident({ userId: reporter.id, treeId: tree, category: 'leaning', urgency: 'high', createdAt: '2026-11-05T03:00:00Z' });
+    const newNormal = await createIncident({ userId: reporter.id, treeId: tree, category: 'other', urgency: 'low', createdAt: '2026-11-08T03:00:00Z' });
+
+    const res = await request(api).get('/admin/incident-reports').set(auth(officer.token));
+
+    expect(res.body.items.map((r: { id: number }) => r.id)).toEqual([oldUrgent, newUrgent, oldNormal, newNormal]);
+  });
+
   it('신고자가 다시 알렸으면 remindedAt이 내려가고, 아니면 null이다', async () => {
     const plain = await createIncident({ userId: reporter.id, treeId: tree, createdAt: '2026-11-01T03:00:00Z' });
     const nudged = await createIncident({ userId: reporter.id, treeId: tree, createdAt: '2026-11-02T03:00:00Z' });

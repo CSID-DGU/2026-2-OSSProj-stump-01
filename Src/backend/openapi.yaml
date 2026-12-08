@@ -571,7 +571,7 @@ paths:
       summary: 이상 신고 처리 큐 (내 관리청)
       description: |
         관리청에 배정된 이상 신고(DB의 reports). 공개 게시하지 않고 구청 담당자만 본다.
-        기본(unresolved)은 확인 필요·현장 확인 신고를 오래 기다린 순(경과일순)으로, resolved는 최근 완료 순으로 준다.
+        기본(unresolved)은 확인 필요·현장 확인 신고를 긴급(urgency=high)을 먼저, 같은 긴급도 안에서는 오래 기다린 순(경과일순)으로, resolved는 최근 완료 순으로 준다.
       security: [{ bearerAuth: [] }]
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [unresolved, pending, inspecting, resolved], default: unresolved } }
