@@ -65,12 +65,23 @@ TreeCare는 이 행정 절차를 시민 웹과 구청 웹으로 옮기고, 나�
 - `Doc/` : 프로젝트 문서
 
 ## 📄 프로젝트 문서
+
+### 수행계획
 - [수행계획서](./Doc/1_1_OSSProj_01_stump_수행계획서.md)
 - [수행계획 발표자료](./Doc/1_2_OSSProj_01_stump_수행계획발표자료.pdf)
-- [회의록](./Doc/1_3_OSSProj_01_stump_회의록.md)
+- [수행계획 회의록](./Doc/1_3_OSSProj_01_stump_회의록.md)
+
+### 중간보고
 - [중간보고서](./Doc/2_1_OSSProj_01_stump_중간보고서.pdf)
+- [중간발표자료](./Doc/2_2_OSSProj_01_stump_중간발표자료.pdf)
 - [중간발표 회의록](./Doc/2_3_OSSProj_01_stump_회의록.pdf)
 
+### 최종보고
+- [최종보고서](./Doc/3_1_OSSProj_01_stump_최종보고서.pdf)
+- [최종발표자료](./Doc/3_2_OSSProj_01_stump_최종발표자료.pdf)
+- [최종발표 회의록](./Doc/3_3_OSSProj_01_stump_회의록.pdf)
+- [제품 구성·배포·운영 자료](./Doc/3_4_OSSProj_01_stump_제품구성배포운영자료.pdf)
+- [시연 동영상](./Doc/3_5_OSSProj_01_stump_시연동영상.mp4)
 ## 👥 팀원 및 연락처
 | 이름 | 역할 | 이메일 |
 |---|---|---|
