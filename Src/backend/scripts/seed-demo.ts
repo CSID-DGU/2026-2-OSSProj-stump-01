@@ -8,8 +8,8 @@
 //
 // - 날짜는 실행하는 날(한국 시간) 기준으로 만든다. 언제 돌려도 "지난 1년"처럼 보인다.
 // - 같은 씨앗값의 난수를 써서 다시 돌려도 같은 모양이 나온다.
-// - 목업 계정은 이메일이 모두 @demo.treecare.local 이라 쉽게 지운다. 비밀번호는 모두 password123.
-//   구청 담당자: junggu@demo.treecare.local (중구). 기존 담당자 계정(중구)으로 봐도 같은 데이터가 보인다.
+// - 목업 계정은 이메일이 모두 @demo.treecare.local 이라 쉽게 지운다. 비밀번호는 Src/.env 의 DEMO_PASSWORD(8자 이상)로
+//   정하고 저장소에는 적지 않는다. 구청 담당자 계정도 같이 만들며, 기존 담당자 계정(중구)으로 봐도 같은 데이터가 보인다.
 // - 폭염일(weather.is_heatwave)에는 활동을 거의 하지 않고, 여름·겨울엔 활동이 줄고, 몇 명은 가을부터 활동을 멈춘다.
 //   기상 자료가 없으면 폭염 반영 없이 넣는다(data/README.md로 먼저 기상 자료를 넣는 것을 권한다).
 // - 실서비스 DB에서 돌리지 않는다. NODE_ENV=production이면 멈춘다.
@@ -30,7 +30,8 @@ import {
 const AGENCY = '중구';
 const DONGS = ['신당동', '장충동2가', '중림동', '순화동', '남대문로5가'];
 const DEMO_DOMAIN = 'demo.treecare.local';
-const PASSWORD = 'password123';
+const PASSWORD = process.env.DEMO_PASSWORD ?? ''; // .env 에서 받는다(저장소에 비밀번호를 적지 않는다)
+const MIN_PASSWORD_LENGTH = 8; // 가입 API(/auth/signup)의 최소 길이와 같다
 const CITIZENS = 48;
 const CARED_TREES = 40; // 돌보미가 붙는 나무
 const EXTRA_REPORT_TREES = 10; // 돌보미 없이 신고만 있는 나무
@@ -523,6 +524,9 @@ async function seed(db: PoolClient): Promise<Record<string, number>> {
 async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('실서비스(NODE_ENV=production)에서는 목업 데이터를 넣지 않는다.');
   const onlyReset = process.argv.includes('--reset');
+  if (!onlyReset && PASSWORD.length < MIN_PASSWORD_LENGTH) {
+    throw new Error(`Src/.env 에 DEMO_PASSWORD(${MIN_PASSWORD_LENGTH}자 이상)를 먼저 넣어야 한다.`);
+  }
   const pool = getPool();
   const db = await pool.connect();
   try {
@@ -533,7 +537,7 @@ async function main() {
     await db.query('COMMIT');
     console.log(onlyReset ? '목업 데이터를 지웠다.' : `목업 데이터를 넣었다 (${today} 기준, ${AGENCY}).`);
     for (const [k, v] of Object.entries(count)) console.log(`  ${k}: ${v}`);
-    if (!onlyReset) console.log(`\n  로그인: junggu@${DEMO_DOMAIN} (구청), citizen01@${DEMO_DOMAIN} ~ citizen${CITIZENS}@${DEMO_DOMAIN} (시민), 비밀번호 ${PASSWORD}`);
+    if (!onlyReset) console.log(`\n  로그인: 이메일이 @${DEMO_DOMAIN} 인 계정(구청 1개·시민 ${CITIZENS}개), 비밀번호는 .env 의 DEMO_PASSWORD`);
   } catch (err) {
     await db.query('ROLLBACK');
     throw err;
