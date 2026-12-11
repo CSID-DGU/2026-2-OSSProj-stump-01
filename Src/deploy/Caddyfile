@@ -1,0 +1,37 @@
+# 주소 두 개를 시민 웹과 구청 웹으로 나눈다. 도메인을 적으면 Caddy 가 HTTPS 인증서를 자동으로 받는다.
+# CITIZEN_SITE, DISTRICT_SITE 는 deploy/.env 에서 정한다.
+
+{$CITIZEN_SITE} {
+	encode zstd gzip
+
+	# 시민 웹은 /api/... 로 부른다. /api 를 떼고 API 서버로 넘긴다(사진 /api/uploads/... 포함)
+	handle_path /api/* {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		root * /srv/citizen
+		# 새로 배포한 화면이 바로 보이도록 첫 문서와 서비스 워커는 매번 확인한다
+		header /sw.js Cache-Control "no-cache"
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$DISTRICT_SITE} {
+	encode zstd gzip
+
+	# 구청 웹은 접두사 없이 부른다(frontend/district/vite.config.ts 의 API_PATHS + 사진 /uploads)
+	@api path /admin /admin/* /auth /auth/* /trees /trees/* /weather /weather/* /volunteer-hours /volunteer-hours/* /uploads/* /health
+	handle @api {
+		reverse_proxy api:4000
+	}
+
+	handle {
+		root * /srv/district
+		header /index.html Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

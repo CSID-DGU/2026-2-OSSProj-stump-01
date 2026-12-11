@@ -1,0 +1,145 @@
+/* 첫 방문 소개 화면 전용 스타일. 색은 디자인 토큰만 쓴다. 나무 그림 색은 SeasonTree.css */
+
+/* 넓은 화면에서 그림이 지나치게 커지지 않게 휴대폰 폭으로 가운데에 둔다 */
+.intro {
+  width: 100%;
+  max-width: calc(var(--mobile-width) + var(--space-6) * 2);
+  margin: 0 auto;
+  word-break: keep-all;
+}
+
+.intro__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.intro__brand {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.intro__login {
+  min-width: var(--tap-target);
+  line-height: var(--tap-target);
+  text-align: right;
+}
+
+.intro__scene {
+  position: relative;
+}
+
+/* 나무에 걸린 이름표 */
+.intro__plate {
+  position: absolute;
+  right: 0;
+  top: 34%; /* 그림의 끈(y=80) 높이에 맞춘다 */
+  width: 146px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 2px solid var(--primary);
+  border-radius: var(--radius-dot);
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--ink) 14%, transparent);
+  transform: rotate(-3deg);
+}
+
+.intro__plate-brand,
+.intro__plate-code,
+.intro__plate-tag {
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.intro__plate-brand {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.intro__plate-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.intro__plate-code {
+  color: var(--muted);
+}
+
+.intro__plate-tag {
+  margin-top: var(--space-1);
+  padding: 0 var(--space-1);
+  background: var(--mark);
+  color: var(--ink);
+  border-radius: var(--radius-dot);
+}
+
+.intro__season {
+  margin-top: var(--space-2);
+  text-align: center;
+  color: var(--earth);
+}
+
+/* 좁은 휴대폰에서도 제목이 두 줄을 넘지 않게 */
+.intro__title {
+  font-size: clamp(20px, 6vw, 24px);
+}
+
+.intro__muted {
+  color: var(--muted);
+}
+
+.intro__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.intro__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.intro__num {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--mark);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.intro__cta {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: var(--space-3) 0 calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+}
+
+.intro__after {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.intro__more {
+  text-align: center;
+  line-height: var(--tap-target);
+}
+
+.intro__foot {
+  text-align: center;
+  color: var(--muted);
+}

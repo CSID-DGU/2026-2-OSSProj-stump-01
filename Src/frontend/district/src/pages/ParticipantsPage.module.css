@@ -1,0 +1,50 @@
+/* 돌보미·단체 화면 */
+.filters {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+
+.views {
+  display: flex;
+  gap: 8px;
+}
+
+.view {
+  height: 38px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 19px;
+  background-color: var(--color-surface);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.viewActive {
+  background-color: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-surface);
+}
+
+.trees {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.sub {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.stale {
+  color: var(--color-danger);
+}
+
+/* 오른쪽 정렬 숫자 칸 바로 뒤의 글자 칸은 띄운다 */
+.after {
+  padding-left: 32px !important;
+}

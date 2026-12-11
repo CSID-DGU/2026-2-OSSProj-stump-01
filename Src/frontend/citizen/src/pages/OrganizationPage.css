@@ -1,0 +1,247 @@
+/* 우리 단체 (#83) */
+
+.org {
+  gap: var(--space-6);
+}
+
+.org-muted {
+  color: var(--muted);
+}
+
+.org-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.org-sub {
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.org-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* 이번 달 합계: 숫자 넷을 두 줄로 */
+.org-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+
+.org-total {
+  display: flex;
+  flex-direction: column;
+}
+
+.org-total__n {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.org-invite {
+  align-items: center;
+}
+
+.org-invite__code {
+  margin-left: var(--space-2);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  letter-spacing: 0.08em;
+  user-select: all; /* 복사가 막힌 브라우저에서 눌러 선택할 수 있게 */
+}
+
+/* 관심 구간: 펼치면 나무별 상태 */
+.org-area {
+  border-top: 1px solid var(--line);
+  padding: var(--space-3) 0;
+}
+
+.org-area__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+  list-style: none;
+  min-height: var(--tap-target);
+  justify-content: center;
+}
+
+.org-area__head::-webkit-details-marker {
+  display: none;
+}
+
+.org-area__head::after {
+  content: '펼치기';
+  font-size: 12px;
+  color: var(--primary);
+}
+
+.org-area[open] .org-area__head::after {
+  content: '접기';
+}
+
+.org-trees {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.org-tree {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.org-tree .tc-status {
+  flex-shrink: 0;
+}
+
+.org-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.org-add__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.org-add__district {
+  flex: 0 0 64px;
+}
+
+.org-remove {
+  min-height: var(--tap-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.org-remove-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.org-csv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+}
+
+.org-join {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.org-code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.org-create summary,
+.org-more summary {
+  cursor: pointer;
+  min-height: var(--tap-target);
+  display: flex;
+  align-items: center;
+}
+
+.org-create[open] > form,
+.org-more[open] > .org-join {
+  padding-top: var(--space-3);
+}
+
+/* 구간 안의 글자 버튼(더 보기, 구간 빼기)은 한 줄에 하나씩 */
+.org-area .org-remove {
+  display: block;
+  text-align: left;
+}
+
+/* 단체 만들기: 누르면 아래에 이름 칸이 열리는 버튼 */
+.org-create__lead {
+  color: var(--muted);
+  margin-bottom: calc(var(--space-3) * -1);
+}
+
+.org-create summary.org-create__button {
+  justify-content: center;
+  min-height: var(--button-height);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 500;
+  list-style: none;
+}
+
+.org-create summary.org-create__button::-webkit-details-marker {
+  display: none;
+}
+
+/* 회원 한 줄을 누르면 그 회원의 활동이 펼쳐진다 */
+.org-member__head {
+  cursor: pointer;
+  list-style: none;
+}
+.org-member__head::-webkit-details-marker {
+  display: none;
+}
+.org-member__head::after {
+  content: '›';
+  margin-left: 8px;
+  color: var(--muted);
+}
+.org-member[open] .org-member__head::after {
+  content: '⌄';
+}
+.org-member__body {
+  padding: 0 0 12px;
+}
+.org-activities {
+  list-style: none;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.org-activity {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  gap: 8px;
+  align-items: baseline;
+}
+.org-activity__main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* 단체 이름 아래: 내 역할 칩 + 인원 */
+.org-role { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: calc(-1 * var(--space-3)) 0 0; color: var(--muted); }
+.org-role__chip { padding: 2px 10px; border-radius: var(--radius-chip); background: var(--subtle); color: var(--ink); font-size: 13px; font-weight: 600; line-height: 20px; }
+.org-role__chip--admin { background: var(--primary); color: var(--on-primary); }

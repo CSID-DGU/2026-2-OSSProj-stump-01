@@ -1,0 +1,360 @@
+/* 화면 전체 틀. 색·간격은 tokens.css의 변수만 쓴다. */
+@import "./styles/tokens.css";
+@import "./styles/components.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+img {
+  max-width: 100%;
+}
+
+/* hidden 속성을 붙인 요소는 display를 준 클래스가 있어도 숨긴다 */
+[hidden] {
+  display: none !important;
+}
+
+/* 앱 껍데기: 모바일은 폭 전체, 내용 + 하단 탭 */
+.app-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* 하단 탭은 화면 아래에 붙인다 */
+.app-shell > .tc-nav {
+  position: sticky;
+  bottom: 0;
+  padding-top: 4px;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  height: auto;
+  border-top: 1px solid var(--line);
+}
+
+/* 화면 안의 좌우 여백 (가이드: space-6) */
+.page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-6) var(--space-6);
+}
+
+.page-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.page-title p {
+  color: var(--muted);
+}
+
+/* 맨 아래 큰 버튼 자리: 내용이 짧아도 아래로 밀린다 */
+.page-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.home-report-btn {
+  gap: var(--space-2);
+  height: 48px;
+  font-weight: 600;
+}
+
+.home-report-btn__icon {
+  width: 20px;
+  height: 20px;
+  color: var(--danger);
+}
+
+.home-report-help {
+  margin-top: calc(-1 * var(--space-1));
+  text-align: center;
+  color: var(--muted);
+}
+
+/* 데스크탑(1024px 이상): 하단 탭을 위로 올리고, 현장 기능은 숨긴다 */
+@media (min-width: 1024px) {
+  .app-shell {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  .app-shell > .tc-nav {
+    order: -1;
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    display: flex;
+    gap: var(--space-6);
+    height: auto;
+    padding: var(--space-4) var(--space-6) 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+    z-index: 1;
+  }
+
+  /* 위쪽 메뉴는 글자만: 아이콘을 숨기고 지금 화면은 노란 밑줄로 */
+  .app-shell > .tc-nav a {
+    flex-direction: column;
+    min-height: 0;
+    gap: 6px;
+    border-radius: 0;
+  }
+
+  .app-shell > .tc-nav .tc-nav__icon {
+    display: none;
+  }
+
+  .app-shell > .tc-nav a::after {
+    content: "";
+    width: 24px;
+    height: 3px;
+    background: transparent;
+  }
+
+  .app-shell > .tc-nav a[aria-current="page"] {
+    color: var(--ink);
+  }
+
+  .app-shell > .tc-nav a[aria-current="page"]::after {
+    background: var(--mark);
+  }
+
+  /* QR 안내, 현장 사진 촬영, 홈 화면 추가처럼 현장에서만 쓰는 것에 붙인다 */
+  .field-only {
+    display: none !important;
+  }
+}
+
+/* 홈의 새 알림 행 (#41) */
+.home-notice {
+  color: inherit;
+  text-decoration: none;
+  min-height: var(--tap-target);
+  align-items: center;
+}
+
+/* 홈 (#79) */
+.home {
+  gap: var(--space-6);
+}
+
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.home-muted {
+  color: var(--muted);
+}
+
+/* 홈의 위치 확인: 확인 전엔 안내 카드, 확인 뒤엔 한 줄 (빨강은 오류 전용이라 쓰지 않는다) */
+.arrival-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+}
+
+.arrival-card p {
+  margin: 0;
+}
+
+.arrival-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.arrival-card .tc-btn {
+  margin-top: var(--space-1);
+}
+
+.arrival-done {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--subtle);
+  border-radius: var(--radius-chip);
+}
+
+.arrival-done__icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+}
+
+.arrival-done__text {
+  flex: 1;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* 홈의 알림 칸: 종 그림 + 안 읽은 개수 빨간 동그라미 */
+.home-alert__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.home-alert__icon {
+  width: 22px;
+  height: 22px;
+  color: var(--primary);
+}
+
+.home-alert__count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border-radius: 11px;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 홈의 내 나무 칸: 잎 그림 동그라미 + 이름 + 마지막 기록·안내 줄 */
+.home-tree {
+  min-height: 64px;
+  padding-left: 10px;
+}
+
+.home-tree__body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.home-tree__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-tree .tc-tree__meta {
+  white-space: normal;
+}
+
+/* 수종 잎 그림 (components/SpeciesIcon) */
+.species-icon {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 22px;
+  background: var(--subtle);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.species-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+/* 누르는 칸: 테두리 있는 버튼 + 오른쪽 화살표. 기록·나·지도처럼 다른 화면으로 가는 항목에 쓴다 */
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-chip);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* 첫 글자 뒤를 비워, 오른쪽 값과 화살표를 끝에 붙인다 */
+.menu__item > :first-child {
+  margin-right: auto;
+}
+
+.menu__item::after {
+  content: "›";
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.menu__item:hover,
+.menu__item:active {
+  border-color: var(--primary);
+}
+
+.menu__item:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* 값을 불러오는 동안 숫자 자리에 두는 연한 막대 */
+.menu__skeleton {
+  display: inline-block;
+  width: 80px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--subtle);
+}

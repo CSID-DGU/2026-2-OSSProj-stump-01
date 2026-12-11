@@ -1,0 +1,95 @@
+/* 디자인 토큰. 팀 시안(구청 웹, 2026-11)의 색·글꼴을 옮겼다.
+   Figma 디자인 가이드(#36)가 확정되면 값만 바꾼다. 화면 코드에서는 색 값을 직접 쓰지 않고 이 변수를 쓴다. */
+:root {
+  --color-bg: #f7f8f4;
+  --color-surface: #ffffff;
+  --color-text: #1a221c;
+  --color-text-muted: #5b665d;
+  --color-text-faint: #8e988f;
+  --color-border: #d9ded6;
+  --color-border-strong: #b9c1b9;
+
+  --color-sidebar: #1a221c;
+  --color-sidebar-line: #343e37;
+  --color-sidebar-text: #b9c1b9;
+  --color-sidebar-active: #f7f8f4;
+
+  --color-primary: #3f7a4c; /* 녹색: 기본 동작, 링크 */
+  --color-primary-dark: #2b5a36;
+  --color-highlight: #e9b824; /* 노랑: 선택 표시, 대기 건수 */
+  --color-danger: #b8432e; /* 빨강: 오래된 미처리, 경고 */
+  --color-wait: #6e5a3e; /* 갈색: 진행 중·대기 */
+  --color-info: #4f7fbf; /* 파랑: 보고서·안내 */
+
+  --font-body: 'IBM Plex Sans KR', system-ui, sans-serif;
+
+  /* 글자 크기. 구청 담당자가 보고서·메모를 오래 읽으므로 시안보다 한 단계씩 키웠다 */
+  --text-badge: 12px; /* 상태 표시처럼 작은 칸 안 */
+  --text-xs: 13px; /* 보조 설명, 날짜, 안내 */
+  --text-sm: 14px; /* 표 내용, 상세 항목, 메모 */
+  --text-md: 15px; /* 기본 본문, 메뉴 */
+  --font-title: 'Hahmlet', serif;
+
+  --sidebar-width: 220px;
+  --content-max-width: 2000px; /* 메뉴 오른쪽을 꽉 채우되, 아주 넓은 모니터에서만 표가 너무 늘어나지 않게 막는다 */
+  --radius: 6px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+a {
+  color: var(--color-primary);
+}
+a:hover {
+  color: var(--color-primary-dark);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* 선택 상자: 브라우저 기본 화살표는 위치가 브라우저·글자 길이마다 달라 둥근 테두리에 붙어 보였다.
+   기본 화살표를 끄고 오른쪽 끝에서 14px, 세로 가운데에 같은 화살표를 그린다.
+   선택 상자 스타일은 화살표 자리만큼 오른쪽 여백(36px)을 두고, 배경은 background-color로만 바꾼다(그림이 지워지지 않게). */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235b665d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
+  padding-right: 36px;
+  cursor: pointer;
+}
+
+/* 화면 읽기 프로그램에만 보이는 글자 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

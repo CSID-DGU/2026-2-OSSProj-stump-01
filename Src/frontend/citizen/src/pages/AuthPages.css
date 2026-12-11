@@ -1,0 +1,169 @@
+/* 로그인·회원가입·나 화면 전용 스타일 */
+
+.auth-form {
+  gap: var(--space-6);
+}
+
+/* 로그인 화면: 넓은 화면에서도 휴대폰 폭으로 가운데에 두고, 아래에 가로수 길을 붙인다 */
+.login {
+  width: 100%;
+  max-width: calc(var(--mobile-width) + var(--space-6) * 2);
+  margin: 0 auto;
+  padding-bottom: 0;
+  word-break: keep-all;
+}
+
+.login__back {
+  align-self: flex-start;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--primary);
+  text-decoration: none;
+  line-height: var(--tap-target);
+}
+
+.login__title {
+  font-size: clamp(22px, 6.5vw, 26px);
+}
+
+.login__actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* 화면 좌우 끝까지, 내용이 짧으면 맨 아래에 */
+.login__street {
+  margin: auto calc(var(--space-6) * -1) 0;
+}
+
+.auth-switch {
+  display: block;
+  text-align: center;
+  line-height: var(--tap-target);
+}
+
+/* "나" 탭의 누르는 행 */
+.me-link {
+  color: inherit;
+  text-decoration: none;
+  min-height: var(--tap-target);
+  align-items: center;
+}
+
+/* 로그아웃: 회색 글자는 잘 안 보여 테두리 버튼으로 */
+.me-logout {
+  height: 48px;
+}
+
+.profile-note {
+  color: var(--muted);
+}
+
+/* 글자만 있는 버튼 (이메일 바꾸기, 번호 다시 받기) */
+.link-button {
+  align-self: flex-start;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* 회원가입: 휴대폰 폭으로 가운데에 둔다 */
+.signup {
+  width: 100%;
+  max-width: calc(var(--mobile-width) + var(--space-6) * 2);
+  margin: 0 auto;
+  word-break: keep-all;
+}
+
+/* "나" 화면 머리: 이름·이메일 오른쪽에 프로필 그림 */
+.me-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.me-head .page-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.me-photo {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.me-avatar-wrap {
+  position: relative;
+}
+
+.me-avatar {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--subtle);
+  cursor: pointer;
+}
+
+.me-avatar svg,
+.me-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  fill: var(--primary);
+}
+
+.me-avatar__leaf {
+  fill: var(--mark);
+}
+
+/* 동그라미를 누를 수 있다는 표시. 누르는 건 동그라미(버튼)라 이 표시는 손가락을 통과시킨다 */
+.me-avatar__badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  pointer-events: none;
+}
+
+.me-avatar__badge svg {
+  width: 15px;
+  height: 15px;
+}
+
+.me-photo__status {
+  margin-top: var(--space-2);
+  color: var(--muted);
+}
+
+.me-photo__action {
+  min-height: var(--tap-target);
+  padding: 0 var(--space-2);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.me-photo__error {
+  max-width: 120px;
+  text-align: center;
+}
